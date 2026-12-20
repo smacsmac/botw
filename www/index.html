@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hyrule Armory</title>
+  <meta name="description" content="Companion app for Breath of the Wild: every armor set, where to find it, upgrade materials and a map.">
+  <meta name="theme-color" content="#0a1418">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/app/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="img/app/icon-192.png">
+  <link rel="preload" href="fonts/NunitoSans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/Cinzel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="splash" aria-hidden="true">
+    <div class="splash-glyph"></div>
+    <div class="splash-title">Hyrule Armory</div>
+  </div>
+
+  <header id="topbar">
+    <div class="topbar-row">
+      <button class="icon-btn back-btn" id="backBtn" data-act="back" aria-label="Back" hidden></button>
+      <a class="brand" href="#/sets">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">Hyrule Armory</span>
+      </a>
+      <a class="icon-btn" id="settingsBtn" href="#/settings" aria-label="Settings"></a>
+    </div>
+    <nav class="tabs" id="tabs">
+      <a class="tab" data-tab="sets" href="#/sets"><span class="tab-ico" data-ico="armor"></span><span class="tab-label" data-i18n="tab_sets">Sets</span></a>
+      <a class="tab" data-tab="map" href="#/map"><span class="tab-ico" data-ico="map"></span><span class="tab-label" data-i18n="tab_map">Map</span></a>
+      <a class="tab" data-tab="materials" href="#/materials"><span class="tab-ico" data-ico="bag"></span><span class="tab-label" data-i18n="tab_materials">Materials</span><span class="tab-badge" id="matBadge" hidden></span></a>
+    </nav>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

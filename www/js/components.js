@@ -1,0 +1,120 @@
+// Reusable view fragments.
+import { html, icon, stars } from './ui.js';
+import { t, L } from './i18n.js';
+import { DB, piecesOf, setProgress, isFound, isTracked, levelOf, material, effectsOf } from './data.js';
+import { state } from './state.js';
+
+export const armorImg = (p, cls = '') => html`<img class="${cls}" src="img/armor/${p.icon}.png" alt="" loading="lazy" decoding="async">`;
+export const matImg = (m) => html`<img src="img/mat/${m.icon}.png" alt="" loading="lazy" decoding="async">`;
+
+export function slot(p, size = 64, extra = '') {
+  const found = isFound(p);
+  return html`<div class="slot ${found ? 'found' : ''} ${extra}" style="--s:${size}px">${armorImg(p)}${found ? html`<span class="check">${icon('check')}</span>` : ''}</div>`;
+}
+
+export function setArt(set) {
+  const ps = piecesOf(set);
+  const shown = ps.slice(0, 7);
+  return html`<div class="set-art n${shown.length}">${shown.map((p) => armorImg(p))}</div>`;
+}
+
+export function effectInfo(key) {
+  if (!key) return null;
+  return DB.effects?.[key] || { name: { en: key, fr: key }, icon: 'sparkle' };
+}
+
+export function effectChip(key, bonus = false) {
+  const e = effectInfo(key);
+  if (!e) return '';
+  return html`<span class="eff-chip ${bonus ? 'bonus' : ''} ${e.cls || ''}">${icon(bonus ? 'star' : (e.icon || 'sparkle'))}${L(e.name)}</span>`;
+}
+
+/** The one effect shared by the set's pieces (e.g. Stealth Up), or null when they differ. */
+export function setEffectKey(set) {
+  const keys = [...new Set(piecesOf(set).flatMap(effectsOf))];
+  return keys.length === 1 ? keys[0] : null;
+}
+
+export function effectChips(p) {
+  const keys = effectsOf(p);
+  return keys.length ? keys.map((k) => effectChip(k)) : html`<span class="eff-chip" style="opacity:.7">${t('no_effect')}</span>`;
+}
+
+export function bonusHint(set) {
+  return t(set.bonusLevel ? 'set_bonus_hint' : 'set_bonus_hint_0');
+}
+
+export function catBadges(set) {
+  return html`${set.cat === 'dlc' ? html`<span class="badge dlc">DLC</span>` : ''}${set.cat === 'amiibo' ? html`<span class="badge amiibo">amiibo</span>` : ''}`;
+}
+
+export function setCard(set) {
+  const prog = setProgress(set);
+  const ps = piecesOf(set);
+  const tracked = ps.some(isTracked);
+  const hidden = !!state.hiddenSets[set.id];
+  const eff = setEffectKey(set);
+  const effLabel = eff ? L(effectInfo(eff).name) : (set.bonus ? L(effectInfo(set.bonus).name) : t(ps.length === 1 ? 'n_piece' : 'n_pieces', { n: ps.length }));
+  const pct = Math.round((prog.found / prog.total) * 100);
+  return html`<div class="set-cell" style="position:relative">
+    <a class="card set-card ${prog.complete ? 'complete' : ''} ${hidden ? 'is-hidden' : ''}" href="#/set/${set.id}">
+      ${setArt(set)}
+      <div class="badges">${catBadges(set)}${tracked ? html`<span class="badge track">${t('tracked')}</span>` : ''}</div>
+      <div class="set-body">
+        <div class="set-name">${L(set.name)}</div>
+        <div class="set-meta"><span class="eff">${effLabel}</span></div>
+        <div class="set-foot">
+          <div class="progress ${prog.complete ? 'done' : ''}"><i style="width:${pct}%"></i></div>
+          <span class="count">${prog.found}/${prog.total}</span>
+        </div>
+      </div>
+    </a>
+    <div class="card-actions">
+      ${hidden
+        ? html`<button class="mini-btn" data-act="unhideSet" data-id="${set.id}" aria-label="${t('unhide_set')}" title="${t('unhide_set')}">${icon('eye')}</button>`
+        : html`<button class="mini-btn" data-act="hideSet" data-id="${set.id}" aria-label="${t('hide_set')}" title="${t('hide_set')}">${icon('eyeOff')}</button>`}
+    </div>
+  </div>`;
+}
+
+export function slotLabel(p) { return t('slot_' + p.slot); }
+
+export function defRange(p) {
+  const d = p.def || [];
+  if (!d.length) return '';
+  return d.length > 1 ? `${d[0]} → ${d[d.length - 1]}` : String(d[0]);
+}
+
+export function pieceRow(p, { showSet = false } = {}) {
+  const found = isFound(p);
+  const lvl = levelOf(p);
+  const upgradable = (p.up || []).length > 0;
+  const sub = [slotLabel(p)];
+  if (p.def && p.def.length) sub.push(html`<span class="def">${icon('shield')}${defRange(p)}</span>`);
+  if (showSet) sub.push(L(DB.setById[p.set].name));
+  return html`<div class="piece-row">
+    <a href="#/piece/${p.id}" style="display:contents;color:inherit">
+      ${slot(p, 58)}
+      <div class="txt">
+        <div class="name">${L(p.name)}</div>
+        <div class="sub">${sub.map((s, i) => html`${i ? ' · ' : ''}${s}`)}</div>
+        ${upgradable ? html`<div>${stars(lvl)}</div>` : ''}
+      </div>
+    </a>
+    <button class="check-btn ${found ? 'on' : ''}" data-act="toggleFound" data-id="${p.id}" aria-pressed="${found}" aria-label="${found ? t('found') : t('mark_found')}">${icon('check')}</button>
+  </div>`;
+}
+
+export function matPill(mid, qty) {
+  const m = material(mid);
+  if (!m) return html`<span class="mat-pill"><b>×${qty}</b> ${mid}</span>`;
+  return html`<a class="mat-pill" href="#/material/${mid}"><span class="slot">${matImg(m)}</span><span><b>×${qty}</b> ${L(m.name)}</span></a>`;
+}
+
+export function matPills(entries) {
+  return html`<div class="mats">${entries.map(([mid, qty]) => matPill(mid, qty))}</div>`;
+}
+
+export function emptyState(title, text, actionHtml = '') {
+  return html`<div class="card empty"><div class="glyph"></div><h2>${title}</h2><p>${text}</p>${actionHtml}</div>`;
+}
