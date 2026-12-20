@@ -19,12 +19,19 @@ La progression est enregistrée dans le navigateur du téléphone (rien n'est en
 
 ## Mettre l'app en ligne avec GitHub Pages
 
-L'app est un site statique : tout est dans le dossier `www/`. Elle n'a besoin d'aucun serveur ni d'aucune étape de compilation.
+L'app est un site statique : tout est dans le dossier `www/`. Elle n'a besoin d'aucun serveur ni d'aucune étape de compilation. Il y a deux façons de la publier.
 
-1. Fusionnez cette branche dans `main`.
-2. Dans le dépôt GitHub : **Settings → Pages → Build and deployment → Source : « GitHub Actions »**.
-3. Le workflow `.github/workflows/pages.yml` publie `www/` à chaque push sur `main`. Vous pouvez aussi le lancer à la main depuis l'onglet **Actions** (« Deploy to GitHub Pages » → « Run workflow »).
-4. L'app est alors en ligne à l'adresse `https://<votre-compte>.github.io/<nom-du-dépôt>/`, ici **https://smacsmac.github.io/botw/**.
+**Option simple (« Deploy from a branch »)**
+- Réglage : **Settings → Pages → Source : « Deploy from a branch »**, branche `claude/confident-rubin-tk0z67` (ou `main`), dossier `/ (root)`.
+- Le fichier `index.html` à la racine du dépôt renvoie vers l'app. Elle s'ouvre donc depuis **https://smacsmac.github.io/botw/**, qui mène à `…/botw/www/`.
+- Chaque push sur cette branche republie l'app automatiquement.
+
+**Option « GitHub Actions »**
+- Réglage : **Source : « GitHub Actions »**.
+- Le workflow `.github/workflows/pages.yml` publie uniquement `www/` à chaque push sur `main`. On peut aussi le lancer à la main : onglet **Actions → « Deploy to GitHub Pages » → « Run workflow »**.
+- L'app est alors directement à la racine du site.
+
+Choisissez une option et gardez-la : une app installée sur le téléphone reste liée à son adresse.
 
 > GitHub Pages sur un **dépôt privé** demande un abonnement GitHub Pro, Team ou Enterprise. Avec un compte gratuit, il faut rendre le dépôt public (Settings → General → Danger Zone → Change visibility).
 
@@ -52,7 +59,7 @@ python3 -m http.server -d www 8000    # puis http://localhost:8000
 - `tools/build_data.py` génère `www/data/data.json` à partir de :
   - `tools/data_src.py`, le jeu de données vérifié à la main (sources, prix, lieux, quêtes, noms français officiels, effets, bonus) ;
   - `tools/cache/*.json`, les exports de Zelda Wiki, Fandom et objmap.
-- `tools/build_sw.py` régénère la liste des fichiers gardés hors ligne (`www/sw-manifest.js`). Le workflow Pages le lance automatiquement ; lancez-le à la main si vous testez l'app installée en local.
+- `tools/build_sw.py` régénère la liste des fichiers gardés hors ligne (`www/sw-manifest.js`). Lancez-le avant chaque commit qui modifie `www/`, pour que les apps installées se mettent à jour. Le workflow « GitHub Actions » le fait aussi automatiquement.
 - `tools/build_assets.py` (tuiles de carte, icônes, Leaflet, polices) et `tools/render_icons.js` (icônes de l'app) ont besoin des sources dans `../sources/` :
   - `zeldadungeon-maps` (github.com/zeldadungeon/maps) ;
   - `savegame-editors` (github.com/marcrobledo/savegame-editors) ;
