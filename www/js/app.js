@@ -3,6 +3,7 @@ import { html, icon, toast, haptic } from './ui.js';
 import { t, detectLang } from './i18n.js';
 import { state, save, onChange, setFlag } from './state.js';
 import { loadData, DB } from './data.js';
+import { initSync } from './sync.js';
 import * as setsView from './views/sets.js';
 import * as setView from './views/set.js';
 import * as pieceView from './views/piece.js';
@@ -75,6 +76,7 @@ function render({ keepFocus, caret } = {}) {
   const { route, params } = m;
   const view = route.view;
   viewEl.classList.toggle('full', !!view.fullBleed);
+  viewEl.classList.toggle('wide', !!view.wide);
   document.body.classList.toggle('map-mode', !!view.fullBleed);
   const markup = String(view.render(params));
   const parts = morph(viewEl, markup, same ? current.parts : null);
@@ -186,6 +188,8 @@ window.addEventListener('hashchange', () => { trackNav(); render(); });
 window.addEventListener('resize', measureHeader);
 
 window.__rerender = (opts) => render(opts);
+// after a sync brought changes from the PC: the language may have changed too
+window.__refresh = () => { document.documentElement.lang = state.lang; translateChrome(); render(); };
 window.__toast = toast;
 
 // ---------------------------------------------------------------- native shell (Capacitor APK)
@@ -219,6 +223,7 @@ async function boot() {
   onChange(() => { translateChrome(); render(); });
   trackNav();
   render();
+  initSync();
   setupNative();
   setTimeout(() => document.getElementById('splash').classList.add('gone'), 250);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) {

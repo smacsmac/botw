@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 node_modules/
 .DS_Store
+
+# PC server data (botw-sync.mjs): never on GitHub
+botw-donnees.json
+botw-donnees.json.tmp-*
+botw-copies/
+noter-cert/

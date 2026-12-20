@@ -10,6 +10,7 @@ function defaults() {
     tracked: {},         // pieceId -> true  ("I'm looking for this")
     hiddenSets: {},      // setId -> true
     have: {},            // materialId -> count in inventory
+    done: {},            // 'shrine:Dungeon000' | 'tower:Tower01' | 'korok:A01' -> true
     prefs: {
       showDLC: true,
       showAmiibo: true,
@@ -18,7 +19,8 @@ function defaults() {
       setCats: { base: true, dlc: true, amiibo: true },
       matSort: 'cat',
       matHideDone: false,
-      map: { regions: true, armor: true, fairies: true, hideFound: false },
+      map: { regions: true, armor: true, fairies: true, hideFound: false,
+        extra: { shrine: false, tower: false, korok: false, stable: false, village: false, shop: false, lab: false } },
     },
   };
 }

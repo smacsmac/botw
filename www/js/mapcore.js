@@ -23,6 +23,7 @@ export function loadLeaflet() {
 }
 
 export const ll = (pos) => [pos[2], pos[0]];
+export const MAX_BOUNDS = [[-5600, -6600], [8200, 6600]];
 
 export function createMap(el, Lf, opts = {}) {
   const crs = Lf.extend({}, Lf.CRS.Simple, { transformation: new Lf.Transformation(1 / 16, 375, 1 / 16, 375) });
@@ -34,8 +35,9 @@ export function createMap(el, Lf, opts = {}) {
     zoomDelta: 0.5,
     attributionControl: opts.attribution ?? true,
     zoomControl: opts.zoomControl ?? true,
-    // extra room in the south so southern places can be panned above the bottom sheet
-    maxBounds: [[-5600, -6600], [8200, 6600]],
+    // extra room in the south so southern places can be panned above the bottom
+    // sheet (views/map.js widens the east too when the sheet is a side panel)
+    maxBounds: MAX_BOUNDS,
     maxBoundsViscosity: 0.7,
     ...opts.leaflet,
   });

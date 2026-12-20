@@ -4,6 +4,7 @@ import { t, L } from '../i18n.js';
 import { DB, setVisibleByPrefs } from '../data.js';
 import { state, save, exportState, importState, resetState } from '../state.js';
 import { setArt } from '../components.js';
+import { syncAvailable, syncNow, statusText, SY, newerOnPC, localBuild } from '../sync.js';
 
 let installEvent = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; window.__rerender?.(); });
@@ -74,6 +75,15 @@ export function render() {
           ${tiles.failed ? html`<div class="small" style="color:var(--red)">${t('offline_failed', { n: tiles.failed })}</div>` : ''}`}
     </div>` : ''}
 
+    ${syncAvailable() ? html`<div class="section-title">${t('sync_title')}</div>
+    <div class="card pad stack">
+      <div class="small">${t('sync_hint')}</div>
+      <div class="sync-row"><span class="sync-dot" data-st="${SY.state}"></span><span id="syncStatus" class="small" data-st="${SY.state}">${statusText()}</span></div>
+      <button class="btn ghost block" data-act="syncNow" ${SY.busy ? 'disabled' : ''}>${icon('globe')}${t('sync_now')}</button>
+      <div class="dim small mono">${t('sync_version')} ${localBuild()}</div>
+      ${newerOnPC() ? html`<button class="btn block" data-act="reloadApp">${icon('download')}${t('sync_newer')} · ${t('reload')}</button>` : ''}
+    </div>` : ''}
+
     <div class="section-title">${t('progress')}</div>
     <div class="card pad stack">
       <button class="btn ghost block" data-act="exportState">${icon('download')}${t('export')}</button>
@@ -114,6 +124,8 @@ export function mount(root) {
 }
 
 export const actions = {
+  syncNow() { syncNow(true); },
+  reloadApp() { location.reload(); },
   setLang(el) { state.lang = el.dataset.id; document.documentElement.lang = state.lang; save(); },
   exportState() {
     const blob = new Blob([exportState()], { type: 'application/json' });

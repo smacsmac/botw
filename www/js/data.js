@@ -6,7 +6,13 @@ import { norm } from './ui.js';
 export const DB = {
   sets: [], setById: {}, pieces: {}, materials: {}, regions: [], regionById: {},
   places: {}, fairies: [], effects: {}, credits: [], version: '', pieceList: [],
+  extras: {}, extraById: {},
 };
+
+/** Map extras that can be ticked off (the rest are just landmarks). */
+export const DONE_KINDS = ['shrine', 'tower', 'korok'];
+export const EXTRA_KINDS = ['shrine', 'tower', 'korok', 'stable', 'village', 'shop', 'lab'];
+const KOROK_NAME = { en: 'Korok Seed', fr: 'Noix korogu' };
 
 export async function loadData() {
   const res = await fetch('data/data.json', { cache: 'no-cache' });
@@ -20,6 +26,16 @@ export async function loadData() {
   DB.fairies = d.fairies || [];
   DB.effects = d.effects || {};
   DB.credits = d.credits || [];
+  const ex = d.extras || {};
+  DB.extras = {};
+  DB.extraById = {};
+  for (const kind of EXTRA_KINDS) {
+    let list = ex[kind] || [];
+    if (kind === 'korok') list = list.map(([id, x, y, z, region]) => ({ id, name: KOROK_NAME, pos: [x, y, z], region }));
+    for (const e of list) e.kind = kind;
+    DB.extras[kind] = list;
+    DB.extraById[kind] = Object.fromEntries(list.map((e) => [e.id, e]));
+  }
   DB.setById = Object.fromEntries(d.sets.map((s) => [s.id, s]));
   DB.regionById = Object.fromEntries(d.regions.map((r) => [r.id, r]));
   for (const [id, p] of Object.entries(DB.pieces)) p.id = id;
@@ -57,6 +73,10 @@ export function pieceVisibleByPrefs(p) {
 }
 
 export const isFound = (p) => !!state.found[p.id];
+export const doneKey = (e) => e.kind + ':' + e.id;
+export const isDone = (e) => !!state.done[doneKey(e)];
+/** Extras of a kind the player can see (Champions' Ballad shrines follow the DLC setting). */
+export const extrasOf = (kind) => (DB.extras[kind] || []).filter((e) => !e.dlc || state.prefs.showDLC);
 export const isTracked = (p) => !!state.tracked[p.id];
 export const levelOf = (p) => Math.min(state.level[p.id] || 0, (p.up || []).length);
 

@@ -1,21 +1,24 @@
 # Armurerie d'Hyrule (Hyrule Armory)
 
-Application compagnon non officielle pour **The Legend of Zelda: Breath of the Wild**, pour trouver et améliorer toutes les pièces d'armure. Elle fonctionne en français et en anglais, hors ligne, et s'installe sur Android en plein écran.
+Application compagnon non officielle pour **The Legend of Zelda: Breath of the Wild**, pour trouver et améliorer toutes les pièces d'armure. Elle fonctionne en français et en anglais, hors ligne, s'installe sur Android et peut aussi tourner sur le PC (dans le hub), synchronisée avec le téléphone.
 
 ## Ce qu'elle fait
 
-- **Sets** : les 36 sets du jeu (107 pièces, DLC et amiibo compris), chacun avec ses images. Recherche, filtres (à trouver, complets, suivis). On peut cacher un set et le réafficher (bouton œil, ou dans Paramètres).
+- **Sets** : les 36 sets du jeu (107 pièces, DLC et amiibo compris), chacun avec ses images. Recherche, filtres (à trouver, complets, suivis). On peut cacher un set (bouton œil sur la carte du set ou à droite de « Je cherche ce set » dans sa page) et le réafficher (en bas de la liste, ou dans Paramètres). La boîte « Collection » ne compte que les sets affichés : 5 sets suivis, tous trouvés, c'est 100 %.
 - **Fiche d'une pièce** :
   - défense à chaque niveau, effet et bonus de set ;
   - toutes les façons de l'obtenir : boutique et prix, quête, coffre, amiibo, revente chez Nad ;
   - le lieu sur une mini-carte, avec les **coordonnées X / Y / Z** à copier ;
   - les matériaux de chaque ★ et le total.
 - **Carte** : la carte du jeu avec les régions des tours, une épingle par lieu et les Grandes Fées. Touchez une région pour voir ses pièces et ouvrir la page de la région.
+  - Le bouton **« Plus »** ajoute, à la demande : les 136 sanctuaires (DLC compris), les 15 tours, les 900 noix korogu, les relais, les villages, les boutiques et auberges, les laboratoires. Touchez un repère pour ses coordonnées ; les sanctuaires, tours et noix se **cochent**, et chaque région affiche ce qu'il y reste « avant de la quitter ».
+  - Sur un écran en paysage (PC, hub, tablette), la fiche passe à droite de la carte au lieu de la couvrir.
 - **Collection** : cochez les pièces trouvées et indiquez leur niveau actuel ; la progression s'affiche par set, par région et au total.
 - **Matériaux** : marquez « Je cherche cette pièce » (ou un set entier). L'onglet Matériaux additionne alors tout ce qu'il reste à récolter jusqu'à ★★★★, avec un compteur de ce que vous avez déjà. Touchez un matériau pour savoir où le trouver.
+  - **Vendre ou garder ?** Tapez le nom d'un objet que vous pensez vendre : l'app dit s'il faut le garder (et combien) pour ce que vous cherchez, s'il ne sert qu'à des pièces que vous avez déjà ou pas encore, ou si aucune armure n'en a besoin — alors vendez-le sans souci. Une faute de frappe propose les noms proches.
 - **Paramètres** : langue FR / EN, affichage des armures DLC et amiibo, sets cachés, sauvegarde (export / import) et téléchargement de toute la carte pour l'utiliser hors ligne.
 
-La progression est enregistrée dans le navigateur du téléphone (rien n'est envoyé nulle part).
+La progression est enregistrée dans le navigateur du téléphone. Elle n'est envoyée nulle part, sauf au PC de la maison si l'app est servie par lui (voir « Sur le PC et dans le hub »).
 
 ## Mettre l'app en ligne avec GitHub Pages
 
@@ -35,18 +38,33 @@ Choisissez une option et gardez-la : une app installée sur le téléphone reste
 
 > GitHub Pages sur un **dépôt privé** demande un abonnement GitHub Pro, Team ou Enterprise. Avec un compte gratuit, il faut rendre le dépôt public (Settings → General → Danger Zone → Change visibility).
 
-## L'installer sur Android (plein écran)
+## L'installer sur Android
 
 1. Ouvrez l'adresse GitHub Pages dans **Chrome**.
 2. Menu **⋮ → « Installer l'application »** (ou « Ajouter à l'écran d'accueil »). Le bouton apparaît aussi dans les Paramètres de l'app quand Chrome le propose.
-3. L'app a sa propre icône, s'ouvre en plein écran et fonctionne sans connexion. Pour avoir aussi toute la carte détaillée hors ligne : **Paramètres → Carte hors ligne → Télécharger toute la carte** (environ 13 Mo).
+3. L'app a sa propre icône, s'ouvre dans sa fenêtre et fonctionne sans connexion. La barre d'état en haut et les boutons d'Android en bas restent toujours visibles (mode `standalone`). Pour avoir aussi toute la carte détaillée hors ligne : **Paramètres → Carte hors ligne → Télécharger toute la carte** (environ 13 Mo).
 
 Quand vous publiez une nouvelle version, l'app installée se met à jour toute seule à la prochaine ouverture avec une connexion.
+
+> **Déjà installée avant ce changement ?** Android garde le mode d'affichage choisi à l'installation. Pour retrouver la barre d'état et les boutons, désinstallez l'app puis réinstallez-la depuis Chrome (exportez d'abord une sauvegarde dans Paramètres, par prudence).
+
+## Sur le PC et dans le hub
+
+`botw-sync.mjs` est un petit serveur pour le PC (Node 18+, aucune dépendance), sur le modèle de Cogitator :
+
+```bash
+node botw-sync.mjs        # http://localhost:8798, et https sur 8799 avec le certificat de noter
+```
+
+- Il ne sert que le dossier `www/`, et garde un fichier `botw-donnees.json` (avec 30 copies datées dans `botw-copies/`) que le téléphone et le PC **fusionnent** : pièces trouvées, niveaux, pièces suivies, sets cachés, matériaux, lieux cochés, langue. Le plus récent gagne, élément par élément.
+- La synchro se fait en quittant l'app, en y revenant, après chaque changement, toutes les 45 secondes, et quand le hub montre ou range l'app. **Paramètres → Synchro avec le PC** montre l'état et un bouton « Synchroniser ».
+- Sur le téléphone, installez l'app depuis `https://192.168.50.184:8799` (c'est une autre adresse que GitHub Pages : exportez votre sauvegarde de l'ancienne app et importez-la dans la nouvelle). La copie de GitHub Pages, elle, ne cherche jamais de PC.
+- Le hub la connaît sous le nom **Armurerie** : voir `fiches/botw.md` dans le dépôt du hub (dossier `C:\Hub\botw`, ports 8798 / 8799).
 
 ## À propos des coordonnées
 
 - Même système que [objmap.zeldamods.org](https://objmap.zeldamods.org) et les mods de position ou de téléportation : **X** (ouest → est, −6000 à 6000), **Y** (altitude), **Z** (nord → sud, −5000 à 5000).
-- **Y** n'est connu que pour les sanctuaires, tours et laboratoires (données du jeu). Pour les coffres, boutiques et PNJ, on ne donne que X et Z, d'après les marqueurs de la carte de Zelda Dungeon.
+- **Y** n'est connu que pour les sanctuaires, tours, relais, villages, laboratoires et noix korogu (données du jeu). Pour les coffres, boutiques et PNJ, on ne donne que X et Z, d'après les marqueurs de la carte de Zelda Dungeon.
 - Les PNJ qui se déplacent et certaines boutiques ont une position approximative, signalée par « ≈ ».
 
 ## Développement
@@ -58,7 +76,7 @@ python3 -m http.server -d www 8000    # puis http://localhost:8000
 - `www/` : l'application (JavaScript sans framework, modules ES, aucune étape de compilation).
 - `tools/build_data.py` génère `www/data/data.json` à partir de :
   - `tools/data_src.py`, le jeu de données vérifié à la main (sources, prix, lieux, quêtes, noms français officiels, effets, bonus) ;
-  - `tools/cache/*.json`, les exports de Zelda Wiki, Fandom et objmap.
+  - `tools/cache/*.json`, les exports de Zelda Wiki, Fandom et objmap (`objmap_extras.json` — sanctuaires, tours, relais, boutiques, noix korogu — vient de `tools/extract_objmap_extras.py`).
 - `tools/build_sw.py` régénère la liste des fichiers gardés hors ligne (`www/sw-manifest.js`). Lancez-le avant chaque commit qui modifie `www/`, pour que les apps installées se mettent à jour. Le workflow « GitHub Actions » le fait aussi automatiquement.
 - `tools/build_assets.py` (tuiles de carte, icônes, Leaflet, polices) et `tools/render_icons.js` (icônes de l'app) ont besoin des sources dans `../sources/` :
   - `zeldadungeon-maps` (github.com/zeldadungeon/maps) ;
@@ -74,6 +92,6 @@ python3 -m http.server -d www 8000    # puis http://localhost:8000
 - **[Zelda Wiki](https://zeldawiki.wiki)** (CC BY-SA) : défense, recettes d'amélioration, prix, noms français officiels.
 - **[Zelda Wiki Fandom](https://zelda.fandom.com)** (CC BY-SA) : vérification des lieux, bonus de set et améliorations.
 - **[Zelda Dungeon](https://www.zeldadungeon.net)** ([carte interactive](https://github.com/zeldadungeon/maps)) : tuiles de la carte et position des coffres.
-- **[Object Map de Zelda Mods](https://objmap.zeldamods.org)** : noms et coordonnées des sanctuaires, tours et laboratoires.
+- **[Object Map de Zelda Mods](https://objmap.zeldamods.org)** : noms et coordonnées des sanctuaires, tours, relais, boutiques, laboratoires et noix korogu. Les noms français des tours (sauf Akkala et Prélude) sont construits sur le nom de la région ; deux sanctuaires (Suma Sahma, Chaas Qeta) gardent leur nom anglais, faute de traduction officielle trouvée.
 - **[marcrobledo/savegame-editors](https://github.com/marcrobledo/savegame-editors)** : icônes d'inventaire (issues de The Spriters Resource).
 - **[Leaflet](https://leafletjs.com)** (BSD-2) pour la carte. Polices **Cinzel** et **Nunito Sans** (SIL Open Font License).

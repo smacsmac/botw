@@ -1,13 +1,37 @@
 // A region of Hyrule: every armor piece obtainable there, grouped by place.
 import { html, icon } from '../ui.js';
 import { t, L } from '../i18n.js';
-import { DB, isFound, spotsOf, regionIdsOf, pieceVisibleByPrefs } from '../data.js';
-import { state } from '../state.js';
+import { DB, isFound, spotsOf, regionIdsOf, pieceVisibleByPrefs, DONE_KINDS, extrasOf, isDone } from '../data.js';
+import { state, save } from '../state.js';
+import { XICON } from './map.js';
 import { pieceRow, emptyState } from '../components.js';
 
 export function regionPieces(rid) {
   return DB.pieceList.filter((p) => pieceVisibleByPrefs(p) && !state.hiddenSets[p.set] && regionIdsOf(p).includes(rid));
 }
+
+/** Shrines, towers and Korok seeds of the region: what's left before moving on. */
+function extrasCard(rid) {
+  const xs = DONE_KINDS.map((k) => {
+    const l = extrasOf(k).filter((e) => e.region === rid);
+    return { k, n: l.filter(isDone).length, t: l.length };
+  }).filter((x) => x.t);
+  if (!xs.length) return '';
+  return html`<div class="card pad region-extras">
+    <div class="small muted" style="margin-bottom:8px">${t('before_leaving')}</div>
+    <div class="x-counts" style="padding:0">${xs.map((x) => html`<button class="xc ${x.n === x.t ? 'done' : ''}" data-act="regionExtra" data-id="${x.k}" data-region="${rid}">
+      <span class="xdot x-${x.k}">${icon(XICON[x.k])}</span>${t('x_' + x.k)} · ${x.n}/${x.t}</button>`)}</div>
+  </div>`;
+}
+
+export const actions = {
+  regionExtra(el) {
+    const mp = state.prefs.map;
+    mp.extra = { ...(mp.extra || {}), [el.dataset.id]: true };
+    save({ silent: true });
+    location.hash = '#/map/region/' + el.dataset.region;
+  },
+};
 
 export function render([id]) {
   const r = DB.regionById[id];
@@ -36,6 +60,7 @@ export function render([id]) {
       </div>
     </div>
     <div style="margin:12px 0"><a class="btn block ghost" href="#/map/region/${r.id}">${icon('map')}${t('view_on_map')}</a></div>
+    ${extrasCard(r.id)}
     ${groups.map(({ spot, pieces }) => html`
       <div class="card place-card">
         <div class="place-head">

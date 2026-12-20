@@ -57,6 +57,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const path = url.pathname;
+  // the PC server's live routes (sync): never cached
+  if (path === '/health' || path === '/donnees') return;
   if (path.includes('/tiles/')) {
     event.respondWith(cacheFirst(req, TILES));
   } else if (req.mode === 'navigate' || path.endsWith('/index.html') || path.endsWith('/data/data.json') || path.endsWith('/') ) {

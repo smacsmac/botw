@@ -6,6 +6,7 @@ Inputs (tools/cache, fetched once and committed so builds are reproducible):
   zw_nomenclature_fr.json                 Zelda Wiki official French names (BotW)
   zw_nomenclature_totk_loc_fr.json        idem, TotK locations (same world map)
   objmap_names.json, objmap_towers.json   game actor names + tower positions (objmap.zeldamods.org)
+  objmap_extras.json                      shrines, stables, shops, Korok seeds... (extract_objmap_extras.py)
 Region polygons are derived from the Zelda Dungeon map's Korok seed markers (regions.py).
 
 Run: python3 tools/build_data.py
@@ -107,6 +108,92 @@ def regions_and_locator():
                 return rid
         return min(shapes, key=lambda s: s[1].distance(pt))[0]
     return out, locate
+
+# ---------------------------------------------------------------- map extras
+# French tower names: the two official ones in the nomenclature, otherwise
+# "Tour" + the region's French name (descriptive, not necessarily official).
+TOWER_FR = {
+    'akkala': 'Tour d’Akkala', 'central': 'Tour du centre d’Hyrule', 'dueling-peaks': 'Tour des monts Géminés',
+    'eldin': 'Tour d’Ordinn', 'faron': 'Tour de Firone', 'gerudo': 'Tour des hauteurs Gerudos',
+    'great-plateau': 'Tour du Prélude', 'hateno': 'Tour d’Elimith', 'hebra': 'Tour d’Hébra', 'lake': 'Tour du lac Hylia',
+    'lanayru': 'Tour de Lanelle', 'ridgeland': 'Tour des collines d’Hyrule', 'tabantha': 'Tour de Tabanta',
+    'wasteland': 'Tour du désert Gerudo', 'woodland': 'Tour de la grande forêt d’Hyrule',
+}
+SHOP_KINDS = {  # objmap icon -> (key, EN, FR); armor shops are already on the armor layer
+    'ShopYorozu': ('store', 'General store', 'Magasin'),
+    'ShopYadoya': ('inn', 'Inn', 'Auberge'),
+    'ShopJewel': ('jewel', 'Jewelry shop', 'Bijouterie'),
+    'ShopColor': ('dye', 'Dye shop', 'Teinturerie'),
+}
+PLACE_FIX = {'Serenne Stable': 'Relais de Delass'}
+VOWELS = 'AEIOUÂÉÈÊÎÔ'
+
+
+def shrine_fr(en):
+    full = FR.get(en)
+    if full and full.startswith('Sanctuaire'):
+        return full
+    monk = en[:-len(' Shrine')]
+    v = FR.get(monk)
+    if not v:
+        warn('no french monk name for', en)
+        v = monk
+    v = re.sub(r'<[^>]+>', '', v).strip()
+    return ("Sanctuaire d'" if v[0].upper() in VOWELS else 'Sanctuaire de ') + v
+
+
+def build_extras(regions, locate):
+    src = load('objmap_extras.json')
+    tower_region = {}
+    for r in regions:
+        if r.get('tower'):
+            tower_region[tuple(r['tower'][::2])] = r
+    towers_en = {tuple(t['pos'][::2]): t['name'] for t in load('objmap_towers.json')}
+    places_en = {p['id']: p['name'] for p in src['places']}
+    places_en['Oasis'] = 'Kara Kara Bazaar'   # a checkpoint in the marker file, not a village
+
+    def item(id_, en, fr, pos, **kw):
+        return {'id': id_, 'name': {'en': en, 'fr': fr}, 'pos': pos, 'region': locate(pos), **kw}
+
+    shrines = []
+    for e in src['shrines']:
+        x = item(e['id'], e['name'], shrine_fr(e['name']), e['pos'])
+        if e.get('trial'):
+            x['trial'] = e['trial'].rstrip('+')
+        if int(e['id'][7:]) >= 120:   # Dungeon120-135: The Champions' Ballad
+            x['dlc'] = True
+        shrines.append(x)
+
+    towers = []
+    for e in src['towers']:
+        key = (e['pos'][0], e['pos'][2])
+        near = min(towers_en, key=lambda k: abs(k[0] - key[0]) + abs(k[1] - key[1]))
+        en = towers_en[near]
+        reg = min(regions, key=lambda r: (abs(r['tower'][0] - key[0]) + abs(r['tower'][2] - key[1])) if r.get('tower') else 1e9)
+        towers.append(item(e['id'], en, TOWER_FR[reg['id']], e['pos']))
+
+    stables, villages = [], []
+    for e in src['places']:
+        if e['kind'] == 'Castle':
+            continue
+        fr = PLACE_FIX.get(e['name']) or fr_name(e['name'])
+        (stables if e['kind'] == 'Hatago' else villages).append(item(e['id'], e['name'], fr, e['pos']))
+
+    shops, seen = [], {}
+    for e in src['shops']:
+        if e['kind'] not in SHOP_KINDS:
+            continue
+        key, en, fr = SHOP_KINDS[e['kind']]
+        town_en = places_en.get(e['town'], e['town'])
+        town_fr = PLACE_FIX.get(town_en) or fr_name(town_en)
+        n = seen[(e['town'], key)] = seen.get((e['town'], key), 0) + 1
+        shops.append(item(f"{slug(e['town'])}-{key}-{n}", f'{en}, {town_en}', f'{fr}, {town_fr}', e['pos'], kind=key))
+
+    labs = [item(e['id'], e['name'], fr_name(e['name']), e['pos']) for e in src['labs']]
+    koroks = [[e['id'], *e['pos'], locate(e['pos'])] for e in src['koroks']]
+    return {'shrine': shrines, 'tower': towers, 'stable': stables, 'village': villages,
+            'shop': shops, 'lab': labs, 'korok': koroks}
+
 
 # ---------------------------------------------------------------- main build
 def main():
@@ -254,7 +341,7 @@ def main():
         {'name': 'Zelda Wiki', 'url': 'https://zeldawiki.wiki', 'what': {'en': 'Defense values, upgrade recipes, shop prices and official French names (CC BY-SA).', 'fr': 'Défense, recettes d\u2019amélioration, prix et noms français officiels (CC BY-SA).'}},
         {'name': 'Zelda Wiki (Fandom)', 'url': 'https://zelda.fandom.com', 'what': {'en': 'Cross-checking of locations, set bonuses and upgrades (CC BY-SA).', 'fr': 'Vérification des lieux, bonus de tenue et améliorations (CC BY-SA).'}},
         {'name': 'Zelda Dungeon', 'url': 'https://www.zeldadungeon.net', 'what': {'en': 'Map tiles and treasure markers of the interactive map.', 'fr': 'Tuiles et marqueurs de trésors de la carte interactive.'}},
-        {'name': 'Zelda Mods \u2014 Object Map', 'url': 'https://objmap.zeldamods.org', 'what': {'en': 'Shrine, tower and lab coordinates from the game data.', 'fr': 'Coordonnées des sanctuaires, tours et laboratoires issues des données du jeu.'}},
+        {'name': 'Zelda Mods \u2014 Object Map', 'url': 'https://objmap.zeldamods.org', 'what': {'en': 'Shrine, tower, stable, shop, lab and Korok seed coordinates from the game data.', 'fr': 'Coordonnées des sanctuaires, tours, relais, boutiques, laboratoires et noix korogu issues des données du jeu.'}},
         {'name': 'marcrobledo \u2014 savegame editors', 'url': 'https://github.com/marcrobledo/savegame-editors', 'what': {'en': 'Inventory icon sheets (originally from The Spriters Resource).', 'fr': 'Planches d\u2019icônes d\u2019inventaire (issues de The Spriters Resource).'}},
         {'name': 'Leaflet', 'url': 'https://leafletjs.com', 'what': {'en': 'Interactive map library (BSD-2).', 'fr': 'Bibliothèque de carte interactive (BSD-2).'}},
         {'name': 'Cinzel & Nunito Sans', 'url': 'https://fonts.google.com', 'what': {'en': 'Fonts (SIL Open Font License).', 'fr': 'Polices (SIL Open Font License).'}},
@@ -263,6 +350,7 @@ def main():
     data = {
         'effects': effects, 'regions': regions, 'places': places, 'materials': materials,
         'sets': sets, 'pieces': pieces, 'fairies': fairies, 'credits': credits,
+        'extras': build_extras(regions, locate),
     }
     body = json.dumps(data, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
     data['version'] = datetime.date.today().isoformat() + '-' + hashlib.sha1(body.encode()).hexdigest()[:8]

@@ -32,10 +32,12 @@ export function render() {
   const visibleSets = DB.sets.filter(setVisibleByPrefs);
   const hiddenCount = visibleSets.filter((s) => state.hiddenSets[s.id]).length;
   const showHidden = state.prefs.showHidden;
-  const allPieces = DB.pieceList.filter(pieceVisibleByPrefs);
+  // The collection counts only what the player collects: hidden sets are left out.
+  const collected = visibleSets.filter((s) => !state.hiddenSets[s.id]);
+  const allPieces = collected.flatMap(piecesOf).filter(pieceVisibleByPrefs);
   const found = allPieces.filter(isFound).length;
-  const pct = allPieces.length ? Math.round((found / allPieces.length) * 100) : 0;
-  const complete = visibleSets.filter((s) => setProgress(s).complete).length;
+  const pct = allPieces.length ? Math.floor((found / allPieces.length) * 100) : 0;
+  const complete = collected.filter((s) => setProgress(s).complete).length;
 
   const f = state.prefs.setFilter;
   const chip = (id, label) => html`<button class="chip ${f === id ? 'on' : ''}" data-act="setFilter" data-id="${id}">${label}</button>`;
@@ -54,7 +56,8 @@ export function render() {
       <div style="flex:1;min-width:0">
         <div class="big-num">${t('progress_title')}</div>
         <div class="muted small">${t('pieces_found', { n: found, t: allPieces.length })}</div>
-        <div class="muted small">${t('sets_complete', { n: complete })}</div>
+        <div class="muted small">${t('sets_complete_of', { n: complete, t: collected.length })}</div>
+        ${hiddenCount ? html`<div class="dim small">${t('hidden_excluded', { n: hiddenCount })}</div>` : ''}
       </div>
     </div>
     <div class="toolbar">
@@ -84,3 +87,5 @@ export const actions = {
   setFilter(el) { state.prefs.setFilter = el.dataset.id; save(); },
   toggleShowHidden() { state.prefs.showHidden = !state.prefs.showHidden; save(); },
 };
+
+export const wide = true;   // the grid may use the whole width of a large screen

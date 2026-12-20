@@ -4,6 +4,7 @@ import { t, L, lang } from '../i18n.js';
 import { DB, isTracked, materialTotals } from '../data.js';
 import { state, save } from '../state.js';
 import { matImg, emptyState } from '../components.js';
+import { verdictBlock } from './materials.js';
 
 export function render([id]) {
   const m = DB.materials[id];
@@ -28,6 +29,7 @@ export function render([id]) {
         ${other && other !== L(m.name) ? html`<div class="dim small">${other}</div>` : ''}
       </div>
       <div class="sub">${t('mcat_' + m.cat)}</div>
+      ${verdictBlock(id)}
     </div>
 
     ${need ? html`<div class="card pad glow" style="margin-top:12px">

@@ -34,7 +34,9 @@ export function render([id]) {
       <div class="btn-row" style="margin-top:14px">
         <button class="btn ${allTracked ? 'gold' : 'ghost'}" data-act="trackSet" data-id="${set.id}">${icon(allTracked ? 'bookmarkOn' : 'bookmark')}${allTracked ? t('tracked') : t('track_set')}</button>
         <button class="btn ${prog.complete ? 'green' : 'ghost'}" data-act="foundSet" data-id="${set.id}">${icon('check')}${prog.complete ? `${prog.found}/${prog.total}` : t('mark_all_found')}</button>
+        <button class="btn ${hidden ? 'gold' : 'ghost'} square" data-act="${hidden ? 'unhideSet' : 'hideSet'}" data-id="${set.id}" aria-pressed="${hidden}" aria-label="${hidden ? t('unhide_set') : t('hide_set')}" title="${hidden ? t('unhide_set') : t('hide_set')}">${icon(hidden ? 'eyeOff' : 'eye')}</button>
       </div>
+      ${hidden ? html`<p class="dim small" style="text-align:center;margin:8px 0 0">${t('set_is_hidden')}</p>` : ''}
     </div>
 
     <div class="section-title">${t('n_pieces', { n: ps.length })} · ${prog.found}/${prog.total}</div>
@@ -49,9 +51,6 @@ export function render([id]) {
         <div class="dim small">${t('fairy_note')}</div>
       </div>` : ''}
 
-    <div style="margin-top:18px;text-align:center">
-      <button class="btn ghost sm" data-act="${hidden ? 'unhideSet' : 'hideSet'}" data-id="${set.id}">${icon(hidden ? 'eye' : 'eyeOff')}${hidden ? t('unhide_set') : t('hide_set')}</button>
-    </div>
   `;
 }
 
