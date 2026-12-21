@@ -4,18 +4,19 @@ Application compagnon non officielle pour **The Legend of Zelda: Breath of the W
 
 ## Ce qu'elle fait
 
-- **Sets** : les 36 sets du jeu (107 pièces, DLC et amiibo compris), chacun avec ses images. Recherche, filtres (à trouver, complets, suivis). On peut cacher un set (bouton œil sur la carte du set ou à droite de « Je cherche ce set » dans sa page) et le réafficher (en bas de la liste, ou dans Paramètres). La boîte « Collection » ne compte que les sets affichés : 5 sets suivis, tous trouvés, c'est 100 %.
+- **Sets** : les 36 sets du jeu (107 pièces, DLC et amiibo compris), chacun avec ses images. Recherche, filtres (à trouver, complets, suivis). On peut cacher un set (bouton œil à droite de « Je cherche ce set », dans sa page) et le réafficher (même bouton, en bas de la liste, ou dans Paramètres). La boîte « Collection » ne compte que les sets affichés : 5 sets suivis, tous trouvés, c'est 100 %.
 - **Fiche d'une pièce** :
   - défense à chaque niveau, effet et bonus de set ;
   - toutes les façons de l'obtenir : boutique et prix, quête, coffre, amiibo, revente chez Nad ;
   - le lieu sur une mini-carte, avec les **coordonnées X / Y / Z** à copier ;
   - les matériaux de chaque ★ et le total.
-- **Carte** : la carte du jeu avec les régions des tours, une épingle par lieu et les Grandes Fées. Touchez une région pour voir ses pièces et ouvrir la page de la région.
+- **Carte** : la carte du jeu avec les régions des tours, une épingle par lieu et les Grandes Fées. Touchez une région pour la centrer, voir ses pièces et ouvrir la page de la région. En bas, les coordonnées suivent la souris (ou le centre de la carte sur un téléphone).
   - Le bouton **« Plus »** ajoute, à la demande : les 136 sanctuaires (DLC compris), les 15 tours, les 900 noix korogu, les relais, les villages, les boutiques et auberges, les laboratoires. Touchez un repère pour ses coordonnées ; les sanctuaires, tours et noix se **cochent**, et chaque région affiche ce qu'il y reste « avant de la quitter ».
-  - Sur un écran en paysage (PC, hub, tablette), la fiche passe à droite de la carte au lieu de la couvrir.
+  - Sur un écran en paysage (PC, hub, tablette), la fiche passe à droite et la carte s'arrête à elle : ce qui est centré l'est dans ce qu'on voit. La carte se déplace autant dans chaque direction ; seule une région au bord du monde laisse aller un peu plus loin, le temps qu'elle est choisie, pour rester au centre.
 - **Collection** : cochez les pièces trouvées et indiquez leur niveau actuel ; la progression s'affiche par set, par région et au total.
 - **Matériaux** : marquez « Je cherche cette pièce » (ou un set entier). L'onglet Matériaux additionne alors tout ce qu'il reste à récolter jusqu'à ★★★★, avec un compteur de ce que vous avez déjà. Touchez un matériau pour savoir où le trouver.
   - **Vendre ou garder ?** Tapez le nom d'un objet que vous pensez vendre : l'app dit s'il faut le garder (et combien) pour ce que vous cherchez, s'il ne sert qu'à des pièces que vous avez déjà ou pas encore, ou si aucune armure n'en a besoin — alors vendez-le sans souci. Une faute de frappe propose les noms proches.
+- **Utilisateurs** : le bouton rond à gauche des paramètres. Jusqu'à **quatre** personnes, chacune avec son nom, **sa couleur** (toute l'app la prend) et sa propre progression : pièces trouvées, niveaux, recherches, matériaux, sets cachés, lieux cochés, réglages. Touchez un nom pour changer d'utilisateur ; le crayon pour le renommer, changer sa couleur ou le supprimer. Chaque appareil retient qui l'utilise.
 - **Paramètres** : langue FR / EN, affichage des armures DLC et amiibo, sets cachés, sauvegarde (export / import) et téléchargement de toute la carte pour l'utiliser hors ligne.
 
 La progression est enregistrée dans le navigateur du téléphone. Elle n'est envoyée nulle part, sauf au PC de la maison si l'app est servie par lui (voir « Sur le PC et dans le hub »).
@@ -56,7 +57,8 @@ Quand vous publiez une nouvelle version, l'app installée se met à jour toute s
 node botw-sync.mjs        # http://localhost:8798, et https sur 8799 avec le certificat de noter
 ```
 
-- Il ne sert que le dossier `www/`, et garde un fichier `botw-donnees.json` (avec 30 copies datées dans `botw-copies/`) que le téléphone et le PC **fusionnent** : pièces trouvées, niveaux, pièces suivies, sets cachés, matériaux, lieux cochés, langue. Le plus récent gagne, élément par élément.
+- Il ne sert que le dossier `www/`, et garde un fichier `botw-donnees.json` (avec 30 copies datées dans `botw-copies/`) que le téléphone et le PC **fusionnent** : les utilisateurs (nom, couleur) et, pour chacun, pièces trouvées, niveaux, pièces suivies, sets cachés, matériaux, lieux cochés, langue. Le plus récent gagne, élément par élément. Un utilisateur ajouté, renommé ou supprimé sur un appareil l'est partout ; qui est actif reste propre à chaque appareil.
+- Un fichier de l'ancien format (un seul utilisateur) est repris tel quel comme celui du premier utilisateur.
 - La synchro se fait en quittant l'app, en y revenant, après chaque changement, toutes les 45 secondes, et quand le hub montre ou range l'app. **Paramètres → Synchro avec le PC** montre l'état et un bouton « Synchroniser ».
 - Sur le téléphone, installez l'app depuis `https://192.168.50.184:8799` (c'est une autre adresse que GitHub Pages : exportez votre sauvegarde de l'ancienne app et importez-la dans la nouvelle). La copie de GitHub Pages, elle, ne cherche jamais de PC.
 - Le hub la connaît sous le nom **Armurerie** : voir `fiches/botw.md` dans le dépôt du hub (dossier `C:\Hub\botw`, ports 8798 / 8799).

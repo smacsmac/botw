@@ -1,5 +1,5 @@
 // UI strings (English / French) and helpers to pick localized data fields.
-import { state } from './state.js';
+import { state, PROFILE_IDS } from './state.js';
 
 const S = {
   app_name: ['Hyrule Armory', "Armurerie d'Hyrule"],
@@ -196,7 +196,7 @@ const S = {
   export_hint: ['Saves a small file with your progress', 'Enregistre un petit fichier avec votre progression'],
   import: ['Import a backup', 'Importer une sauvegarde'],
   reset: ['Reset all progress', 'Tout réinitialiser'],
-  reset_confirm: ['Erase found pieces, levels, tracking, inventory and hidden sets?', 'Effacer les pièces trouvées, niveaux, suivis, inventaire et sets cachés ?'],
+  reset_confirm: ['Erase the found pieces, levels, tracking, inventory and hidden sets of {name}?', 'Effacer les pièces trouvées, niveaux, suivis, inventaire et sets cachés de {name} ?'],
   reset_done: ['Progress reset', 'Progression réinitialisée'],
   imported: ['Backup imported', 'Sauvegarde importée'],
   import_error: ['This file is not a valid backup', 'Ce fichier n’est pas une sauvegarde valide'],
@@ -236,6 +236,23 @@ const S = {
   how_start: ['Starting area', 'Début du jeu'],
   how_resell: ['Resold by Granté', 'Revendu par Nad'],
   how_gift: ['Gift', 'Cadeau'],
+
+  // users (profiles)
+  profiles_title: ['Users', 'Utilisateurs'],
+  profile_n: ['Player {n}', 'Joueur {n}'],
+  profile_btn: ['User: {name}', 'Utilisateur : {name}'],
+  profile_add: ['Add a user', 'Ajouter un utilisateur'],
+  profile_max: ['Four users at most.', 'Quatre utilisateurs au plus.'],
+  profile_edit: ['Edit {name}', 'Modifier {name}'],
+  profile_name: ['Name', 'Nom'],
+  profile_color: ['Color', 'Couleur'],
+  profile_delete: ['Delete', 'Supprimer'],
+  profile_delete_sure: ['Delete {name} and all their progress', 'Supprimer {name} et toute sa progression'],
+  profile_deleted: ['{name} deleted', '{name} : supprimé'],
+  profile_done: ['Done', 'OK'],
+  profile_hello: ['Hello, {name}!', 'Bonjour, {name} !'],
+  profile_hint: ['Each user has their own progress: pieces found, upgrades, tracking, materials, hidden sets and ticked places.', 'Chacun a sa propre progression : pièces trouvées, améliorations, recherches, matériaux, sets cachés et lieux cochés.'],
+  profile_hint_sync: ['The sync with the PC keeps every user.', 'La synchro avec le PC les garde tous.'],
 };
 
 export function lang() { return state.lang || 'en'; }
@@ -253,6 +270,9 @@ export function L(obj) {
   if (typeof obj === 'string') return obj;
   return (lang() === 'fr' ? obj.fr : obj.en) || obj.en || obj.fr || '';
 }
+
+/** A profile's name, or "Player 2" for one not named yet. */
+export const profileName = (p) => p.name || t('profile_n', { n: PROFILE_IDS.indexOf(p.id) + 1 });
 
 export function detectLang() {
   const n = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';

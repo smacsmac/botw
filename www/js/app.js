@@ -1,9 +1,10 @@
 // Hyrule Armory — app shell: routing, rendering, global actions.
 import { html, icon, toast, haptic } from './ui.js';
-import { t, detectLang } from './i18n.js';
-import { state, save, onChange, setFlag } from './state.js';
+import { t, L, detectLang, profileName } from './i18n.js';
+import { state, save, onChange, setFlag, profiles, activeProfile, profileSlot, applyTheme, switchProfile, addProfile,
+  updateProfile, deleteProfile, THEMES, MAX_PROFILES } from './state.js';
 import { loadData, DB } from './data.js';
-import { initSync } from './sync.js';
+import { initSync, syncAvailable } from './sync.js';
 import * as setsView from './views/sets.js';
 import * as setView from './views/set.js';
 import * as pieceView from './views/piece.js';
@@ -108,12 +109,104 @@ function updateChrome(route) {
 }
 
 function translateChrome() {
+  document.documentElement.lang = state.lang;
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelector('.brand-text').textContent = t('app_name');
   document.title = t('app_name');
   document.getElementById('backBtn').setAttribute('aria-label', t('back'));
   document.getElementById('settingsBtn').setAttribute('aria-label', t('settings'));
+  applyTheme();
+  renderProfileChrome();
 }
+
+// ---------------------------------------------------------------- users (profiles)
+// The button left of the settings shows who is playing; its box switches,
+// adds (up to four), renames, recolors and deletes. Everything else follows
+// the active profile (state.js).
+const pm = { open: false, edit: null, del: false };
+const initial = (p) => (p.name ? [...p.name][0].toUpperCase() : String(profileSlot(p)));
+const hexOf = (p) => (THEMES[p.color] || THEMES.sheikah).hex;
+
+function renderProfileChrome() {
+  const btn = document.getElementById('profileBtn');
+  const p = activeProfile();
+  btn.innerHTML = String(html`<span class="pav" style="--pc:${hexOf(p)}">${initial(p)}</span>`);
+  btn.setAttribute('aria-label', t('profile_btn', { name: profileName(p) }));
+  btn.title = profileName(p);
+  btn.setAttribute('aria-expanded', String(pm.open));
+  btn.classList.toggle('active', pm.open);
+  const menu = document.getElementById('profileMenu');
+  menu.hidden = !pm.open;
+  if (!pm.open) { menu.replaceChildren(); return; }
+  if (menu.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // typing a name
+  menu.innerHTML = String(profileMenu());
+  menu.setAttribute('aria-label', t('profiles_title'));
+  const inp = menu.querySelector('#pmName');
+  if (inp) {
+    inp.addEventListener('input', () => { updateProfile(pm.edit, { name: inp.value }, { silent: true }); paintNames(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); finishEdit(); } });
+  }
+}
+
+/** While a name is typed: the button and the row follow, the box is not redrawn (the field keeps the focus). */
+function paintNames() {
+  const p = activeProfile();
+  document.querySelector('#profileBtn .pav').textContent = initial(p);
+  for (const x of profiles.list) {
+    const row = document.querySelector(`#profileMenu [data-row="${x.id}"]`);
+    if (row) { row.querySelector('.pm-name').textContent = profileName(x); row.querySelector('.pav').textContent = initial(x); }
+  }
+}
+
+function profileMenu() {
+  const list = profiles.list;
+  return html`
+    <div class="pm-head"><b>${t('profiles_title')}</b><span class="dim small">${list.length}/${MAX_PROFILES}</span></div>
+    ${list.map((p) => {
+      const on = p.id === profiles.active;
+      const editing = pm.edit === p.id;
+      return html`<div class="pm-row ${on ? 'on' : ''} ${editing ? 'editing' : ''}" data-row="${p.id}">
+        <button class="pm-pick" data-act="profilePick" data-id="${p.id}" aria-pressed="${on}">
+          <span class="pav" style="--pc:${hexOf(p)}">${initial(p)}</span><span class="pm-name">${profileName(p)}</span>${on ? icon('check', 'pm-on') : ''}
+        </button>
+        <button class="icon-btn pm-edit-btn ${editing ? 'active' : ''}" data-act="profileEdit" data-id="${p.id}" aria-label="${t('profile_edit', { name: profileName(p) })}" aria-expanded="${editing}">${icon('pencil')}</button>
+      </div>
+      ${editing ? html`<div class="pm-form">
+        <label class="pm-label" for="pmName">${t('profile_name')}</label>
+        <input id="pmName" class="pm-input" type="text" value="${p.name}" placeholder="${t('profile_n', { n: profileSlot(p) })}" maxlength="24" autocomplete="off" enterkeyhint="done">
+        <div class="pm-label">${t('profile_color')}</div>
+        <div class="pm-colors">${Object.entries(THEMES).map(([c, th]) => html`<button class="pm-sw ${p.color === c ? 'on' : ''}" style="--pc:${th.hex}" data-act="profileColor" data-id="${c}" aria-label="${L(th.name)}" title="${L(th.name)}" aria-pressed="${p.color === c}">${p.color === c ? icon('check') : ''}</button>`)}</div>
+        <div class="pm-actions">
+          ${list.length > 1 ? (pm.del
+            ? html`<button class="btn danger sm" data-act="profileDelete" data-id="${p.id}">${icon('trash')}${t('profile_delete_sure', { name: profileName(p) })}</button>`
+            : html`<button class="btn ghost sm" data-act="profileDeleteAsk">${icon('trash')}${t('profile_delete')}</button>`) : html`<span></span>`}
+          <button class="btn sm" data-act="profileDone">${icon('check')}${t('profile_done')}</button>
+        </div>
+      </div>` : ''}`;
+    })}
+    ${list.length < MAX_PROFILES
+      ? html`<button class="btn ghost block pm-add" data-act="profileAdd">${icon('plus')}${t('profile_add')}</button>`
+      : html`<p class="dim small pm-note">${t('profile_max')}</p>`}
+    <p class="dim small pm-note">${t('profile_hint')}${syncAvailable() ? ' ' + t('profile_hint_sync') : ''}</p>`;
+}
+
+function setMenu(open) {
+  const wasEditing = !!pm.edit;
+  pm.open = open; pm.edit = null; pm.del = false;
+  renderProfileChrome();
+  if (wasEditing) save();          // a renamed profile: let the sync know
+}
+function focusName() { const i = document.getElementById('pmName'); if (i) { i.focus(); i.select(); } }
+function finishEdit() {
+  pm.edit = null; pm.del = false;
+  if (document.activeElement) document.activeElement.blur();
+  save();                          // a renamed profile: redraw and let the sync know
+}
+
+document.addEventListener('click', (e) => {
+  if (pm.open && !e.target.closest('#profileMenu, #profileBtn')) setMenu(false);
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pm.open) setMenu(false); });
 
 function injectIcons() {
   document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = String(icon(el.dataset.ico)); });
@@ -159,6 +252,44 @@ const common = {
     toast(t('set_unhidden_toast'));
     save();
   },
+  profileMenu() { setMenu(!pm.open); },
+  profilePick(el) {
+    const id = el.dataset.id;
+    if (id === profiles.active) { setMenu(false); return; }
+    pm.open = false; pm.edit = null; pm.del = false;
+    switchProfile(id);
+    haptic();
+    toast(t('profile_hello', { name: profileName(activeProfile()) }));
+  },
+  profileEdit(el) {
+    const id = el.dataset.id;
+    pm.edit = pm.edit === id ? null : id; pm.del = false;
+    renderProfileChrome();
+    if (pm.edit) focusName();
+  },
+  profileColor(el) {
+    const inp = document.getElementById('pmName');
+    if (inp) inp.blur();
+    updateProfile(pm.edit, { color: el.dataset.id, ...(inp ? { name: inp.value } : {}) });
+  },
+  profileAdd() {
+    const id = addProfile();
+    if (!id) return;
+    pm.edit = id; pm.del = false;
+    haptic();
+    renderProfileChrome();
+    focusName();
+  },
+  profileDeleteAsk() { pm.del = true; renderProfileChrome(); },
+  profileDelete(el) {
+    const p = profiles.list.find((x) => x.id === el.dataset.id);
+    if (!p) return;
+    const name = profileName(p);
+    pm.edit = null; pm.del = false;
+    deleteProfile(p.id);
+    toast(t('profile_deleted', { name }));
+  },
+  profileDone() { finishEdit(); },
 };
 
 document.addEventListener('click', (e) => {
@@ -188,8 +319,8 @@ window.addEventListener('hashchange', () => { trackNav(); render(); });
 window.addEventListener('resize', measureHeader);
 
 window.__rerender = (opts) => render(opts);
-// after a sync brought changes from the PC: the language may have changed too
-window.__refresh = () => { document.documentElement.lang = state.lang; translateChrome(); render(); };
+// after a sync brought changes from the PC: the language, the profiles and their colors may have changed too
+window.__refresh = () => { translateChrome(); render(); };
 window.__toast = toast;
 
 // ---------------------------------------------------------------- native shell (Capacitor APK)
@@ -210,6 +341,7 @@ function setupNative() {
 async function boot() {
   if (!state.lang) { state.lang = detectLang(); save({ silent: true }); }
   document.documentElement.lang = state.lang;
+  applyTheme();
   injectIcons();
   translateChrome();
   measureHeader();

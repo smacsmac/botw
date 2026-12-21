@@ -4,7 +4,7 @@ import { html, icon, esc, copyText } from '../ui.js';
 import { t, L, lang } from '../i18n.js';
 import { DB, isFound, spotsOf, regionIdsOf, pieceVisibleByPrefs, EXTRA_KINDS, DONE_KINDS, extrasOf, isDone, doneKey } from '../data.js';
 import { state, save } from '../state.js';
-import { loadLeaflet, createMap, ll, fmtCoord, MAX_BOUNDS } from '../mapcore.js';
+import { loadLeaflet, createMap, ll, fmtCoord, MAX_BOUNDS, SHEET_SOUTH } from '../mapcore.js';
 import { slot } from '../components.js';
 
 let map = null;
@@ -18,6 +18,15 @@ let forced = null;         // piece shown even if its set is hidden (opened from
 const PIN_ZOOM = 0;        // below this zoom only region labels are drawn (pins would pile up)
 const FAR_ZOOM = 1;        // below this zoom extra markers are drawn smaller
 let moreOpen = false;      // the "More" panel listing the extra layers
+// The More panel and the sheet slide in when they open, not each time they are
+// redrawn (a tap on a toggle redraws them: replaying the slide was a flicker).
+let animMore = false;
+let animSheet = false;
+const animOnce = (which) => {
+  const a = which === 'more' ? animMore : animSheet;
+  if (which === 'more') animMore = false; else animSheet = false;
+  return a ? ' anim' : '';
+};
 let canvas = null;         // canvas renderer for the 900 Korok seed dots
 export const XICON = { shrine: 'shrine', tower: 'tower', korok: 'leaf', stable: 'stable', village: 'house', shop: 'shop', lab: 'flask' };
 const extraOn = (k) => !!(state.prefs.map.extra || {})[k];
@@ -71,7 +80,7 @@ function moreChip() {
 }
 
 function morePanel() {
-  return html`<div class="more-panel">
+  return html`<div class="more-panel${animOnce('more')}">
     <div class="more-head"><b>${t('map_more_title')}</b><button class="icon-btn" data-act="mapMore" aria-label="${t('close')}">${icon('close')}</button></div>
     <p class="dim small">${t('map_more_hint')}</p>
     ${EXTRA_KINDS.map((k) => {
@@ -99,7 +108,7 @@ function extraSheet(close) {
   const r = DB.regionById[e.region];
   const canDone = DONE_KINDS.includes(e.kind);
   const done = canDone && isDone(e);
-  return html`<div class="map-sheet">
+  return html`<div class="map-sheet${animOnce('sheet')}">
     <div class="sheet-head"><span class="xdot x-${e.kind} ${done ? 'done' : ''}">${icon(done ? 'check' : XICON[e.kind])}</span><h2>${L(e.name)}</h2>${close}</div>
     <div class="sheet-body">
       <div class="sheet-meta"><span>${t('x1_' + e.kind)}${e.dlc ? html` · ${t('x_dlc_shrine')}` : ''}${r ? html` · <a href="#/region/${r.id}">${L(r.name)}</a>` : ''}</span></div>
@@ -132,7 +141,7 @@ function sheet() {
     const r = DB.regionById[sel.id];
     if (!r) return '';
     const st = regionStats(r.id);
-    return html`<div class="map-sheet">
+    return html`<div class="map-sheet${animOnce('sheet')}">
       <div class="sheet-head"><h2>${L(r.name)}</h2>${close}</div>
       <div class="sheet-body">
         <div class="muted small" style="padding:0 8px 6px">${st.total ? t('region_found', { n: st.found, t: st.total }) : t('region_empty')}</div>
@@ -145,7 +154,7 @@ function sheet() {
     const g = groups().get(sel.id);
     if (!g) return '';
     const title = g.place ? L(g.place.name) : L(g.pieces[0].name);
-    return html`<div class="map-sheet">
+    return html`<div class="map-sheet${animOnce('sheet')}">
       <div class="sheet-head"><h2>${title}</h2>${close}</div>
       <div class="sheet-body">
         <div class="sheet-meta">
@@ -160,7 +169,7 @@ function sheet() {
   if (sel.type === 'fairy') {
     const f = DB.fairies.find((x) => x.id === sel.id);
     if (!f) return '';
-    return html`<div class="map-sheet">
+    return html`<div class="map-sheet${animOnce('sheet')}">
       <div class="sheet-head"><h2>${L(f.name)}</h2>${close}</div>
       <div class="sheet-body" style="padding:0 14px 14px">
         <p class="muted small" style="margin:0 0 8px">${L(f.where)}</p>
@@ -186,12 +195,13 @@ function buildLayers() {
 
   if (mp.regions) {
     const g = Lf.layerGroup();
+    const acc = getComputedStyle(document.documentElement).getPropertyValue('--sheikah').trim() || '#43d6ef';   // the user's color
     for (const r of DB.regions) {
       const selected = sel && sel.type === 'region' && sel.id === r.id;
       for (const poly of r.polys) {
         const pg = Lf.polygon(poly.map(([x, z]) => [z, x]), {
-          color: selected ? '#e8cd85' : '#43d6ef', weight: selected ? 2.5 : 1.2, opacity: selected ? 0.95 : 0.55,
-          dashArray: selected ? null : '5 6', fillColor: selected ? '#e8cd85' : '#43d6ef', fillOpacity: selected ? 0.16 : 0.03,
+          color: selected ? '#e8cd85' : acc, weight: selected ? 2.5 : 1.2, opacity: selected ? 0.95 : 0.55,
+          dashArray: selected ? null : '5 6', fillColor: selected ? '#e8cd85' : acc, fillOpacity: selected ? 0.16 : 0.03,
           smoothFactor: 1.5,
         });
         pg.on('click', (e) => { Lf.DomEvent.stopPropagation(e); select({ type: 'region', id: r.id }); });
@@ -276,84 +286,198 @@ function buildLayers() {
   }
 }
 
+const regionBounds = (r) => Lf.latLngBounds(r.polys.flat().map(([x, z]) => [z, x]));
+
 function select(s) {
+  if (s && !(sel && sel.type === s.type && sel.id === s.id)) animSheet = true;
   sel = s;
-  if (s && s.type === 'region') {
-    const r = DB.regionById[s.id];
-    const b = Lf.latLngBounds(r.polys.flat().map(([x, z]) => [z, x]));
-    map.flyToBounds(b, { ...sheetPadding(16, 0.34), maxZoom: 2.5, duration: 0.6 });
-  }
   buildLayers();
-  rerender();
+  rerender();               // draws the sheet first: beside the map, the map gets narrower
+  if (!s) return;
+  if (s.type === 'region') fitTo(regionBounds(DB.regionById[s.id]), { ...sheetPadding(0.34), maxZoom: 2.5 }, true);
+  else keepClear(selLatLng());
 }
 
+/** Where the selected marker is. */
+function selLatLng() {
+  if (!sel) return null;
+  if (sel.type === 'group') { const g = groups().get(sel.id); return g ? ll(g.pos) : null; }
+  if (sel.type === 'extra') { const e = DB.extraById[sel.kind]?.[sel.id]; return e ? ll(e.pos) : null; }
+  if (sel.type === 'fairy') { const f = DB.fairies.find((x) => x.id === sel.id); return f ? ll(f.pos) : null; }
+  return null;
+}
+
+// ---------------------------------------------------------------- coordinates
+// Under the mouse: the point under the cursor, live. Otherwise (a phone, or
+// the mouse outside the map): the center, live while the map moves.
+let hover = null;
 function updateCoords() {
   const el = document.getElementById('mapCoords');
   if (!el || !map) return;
-  const c = map.getCenter();
-  el.textContent = `X ${fmtCoord(c.lng)} · Z ${fmtCoord(c.lat)}`;
+  const c = hover || map.getCenter();
+  const inside = Math.abs(c.lng) <= 6000 && Math.abs(c.lat) <= 5000;
+  el.textContent = inside ? `X ${Math.round(c.lng)} · Z ${Math.round(c.lat)}` : '—';
+  el.classList.toggle('live', !!hover);
 }
 
-/** Landscape screens show the sheet as a side panel on the right (see app.css). */
-const wideMap = () => { const s = map.getSize(); return s.x >= 700 && s.x > s.y; };
-const sidePanel = () => Math.round(Math.min(380, window.innerWidth * 0.42)) + 24;
-/** With the side panel, places in the east must be able to sit left of it: room to pan east. */
-function fitMaxBounds() {
+// ---------------------------------------------------------------- layout
+// Landscape screens (the PC, the hub's box, a phone on its side) show the
+// sheet as a panel to the right of the map, and the map itself stops at the
+// panel: what is centered is centered in what can be seen, and the map drags
+// the same way in every direction. Portrait screens keep a bottom sheet over
+// the map. Keep the query in step with app.css.
+const SIDE_MQ = window.matchMedia('(min-width: 700px) and (orientation: landscape)');
+const wideMap = () => SIDE_MQ.matches;
+const sheetShown = () => !!document.querySelector('#view .map-sheet');
+
+/** Put the map beside the panel (or give it back the whole width). True if its size changed. */
+function syncSide() {
+  if (!map) return false;
+  const wrap = map.getContainer().parentElement;
+  const on = wideMap() && sheetShown();
+  if (wrap.classList.contains('side') === on) return false;
+  wrap.classList.toggle('side', on);
+  // keep what is on the left where it is: the map only gains or loses its right side
+  map.invalidateSize({ pan: false });
+  return true;
+}
+
+/** How far the map drags: the world and the same margin on every side. Two
+ *  exceptions, both only while something is selected: a phone's bottom sheet
+ *  adds room in the south (to bring southern places above it), and a region
+ *  or place at the edge of the world may be shown centered — the view that
+ *  centers it is allowed (`reach`), and nothing beyond. */
+let reach = null;
+let boundsKey = '';
+function fitMaxBounds(quiet = false) {
   if (!map) return;
-  map.setMaxBounds(wideMap() ? [MAX_BOUNDS[0], [MAX_BOUNDS[1][0], 18000]] : MAX_BOUNDS);
+  if (!sel) reach = null;
+  const b = Lf.latLngBounds(!wideMap() && sheetShown() ? [MAX_BOUNDS[0], [SHEET_SOUTH, MAX_BOUNDS[1][1]]] : MAX_BOUNDS);
+  if (reach) b.extend(reach);
+  const key = b.toBBoxString();
+  if (!quiet) {
+    if (key !== boundsKey) map.setMaxBounds(b);   // pulls the view back inside, smoothly
+    boundsKey = key;
+    return;
+  }
+  // Before a move of our own: new limits, and no pull-back still under way.
+  // Leaflet pulls the view inside its limits after every move, with an
+  // animation; one still running when a flight starts fights it, and the
+  // flight lands off-center. (_enforcingBounds is Leaflet's own guard.)
+  boundsKey = key;
+  map.options.maxBounds = b;
+  map._enforcingBounds = true;
+  map.stop();
+  map._enforcingBounds = false;
+}
+SIDE_MQ.addEventListener?.('change', () => { if (map) { syncSide(); fitMaxBounds(); } });
+
+/** What the map shows when centered there, at that zoom. */
+function viewAt(center, zoom) {
+  const c = map.project(center, zoom), half = map.getSize().divideBy(2);
+  return Lf.latLngBounds(map.unproject(c.subtract(half), zoom), map.unproject(c.add(half), zoom)).pad(0.01);
+}
+/** Go there, centered, even at the edge of the world. */
+function goTo(center, zoom, animate) {
+  reach = viewAt(center, zoom);
+  fitMaxBounds(true);
+  if (animate) map.flyTo(center, zoom, { duration: 0.6 });
+  else map.setView(center, zoom, { animate: false });
+}
+/** Fit bounds (with their padding), centered, even at the edge of the world. */
+function fitTo(bounds, opts, animate) {
+  const { center, zoom } = map._getBoundsCenterZoom(bounds, opts);
+  goTo(center, zoom, animate);
 }
 
-/** Padding that keeps fitted bounds clear of the filter chips and the sheet. */
-function sheetPadding(side = 16, sheet = 0.46) {
-  if (wideMap()) return { paddingTopLeft: [side + 8, 64], paddingBottomRight: [side + sidePanel(), side + 8] };
-  return { paddingTopLeft: [side, 64], paddingBottomRight: [side, Math.round(map.getSize().y * sheet)] };
+/** Padding for fitted bounds: clear of the filter chips, and of the bottom sheet on a phone. */
+function sheetPadding(sheet = 0.46) {
+  if (wideMap()) return { paddingTopLeft: [24, 60], paddingBottomRight: [24, 36] };
+  return { paddingTopLeft: [16, 64], paddingBottomRight: [16, Math.round(map.getSize().y * sheet)] };
 }
 
-/** Center on a point but keep it clear of the sheet (above it, or left of the side panel). */
+/** Center on a point; on a phone, a little higher, above the sheet. */
 function focusOn(latlng, zoom) {
-  map.setView(latlng, zoom, { animate: false });
-  if (wideMap()) map.panBy([Math.round(sidePanel() / 2), 0], { animate: false });
-  else map.panBy([0, Math.round(map.getSize().y * 0.2)], { animate: false });
+  const lift = wideMap() ? 0 : Math.round(map.getSize().y * 0.2);
+  goTo(map.unproject(map.project(latlng, zoom).add([0, lift]), zoom), zoom, false);
+}
+
+/** Bring a clicked marker back into view if the sheet (or the narrower map) hides it. */
+function keepClear(latlng) {
+  if (!latlng || !map) return;
+  const p = map.latLngToContainerPoint(latlng), size = map.getSize(), pad = 44;
+  const bottom = wideMap() ? size.y - pad : size.y * 0.54 - pad;
+  let dx = 0, dy = 0;
+  if (p.x < pad) dx = p.x - pad; else if (p.x > size.x - pad) dx = p.x - (size.x - pad);
+  if (p.y < 70) dy = p.y - 70; else if (p.y > bottom) dy = p.y - bottom;
+  if (!dx && !dy) return;
+  const z = map.getZoom();
+  reach = viewAt(map.unproject(map.project(map.getCenter(), z).add([dx, dy]), z), z);
+  fitMaxBounds(true);
+  map.panBy([Math.round(dx), Math.round(dy)]);
 }
 
 function applyFocus() {
   if (!pendingFocus || !map) return;
   const f = pendingFocus;
   pendingFocus = null;
+  let fit = null;
   if (f.type === 'piece') {
     const p = DB.pieces[f.id];
     const spots = p ? spotsOf(p) : [];
     if (!spots.length) return;
     forced = p.id;
     sel = { type: 'group', id: keyOf(spots[0]), piece: p.id };
-    if (spots.length === 1) focusOn(ll(spots[0].pos), 3);
-    else map.fitBounds(Lf.latLngBounds(spots.map((s) => ll(s.pos))), { ...sheetPadding(40), maxZoom: 3 });
+    fit = spots.length === 1 ? () => focusOn(ll(spots[0].pos), 3)
+      : () => fitTo(Lf.latLngBounds(spots.map((s) => ll(s.pos))), { ...sheetPadding(), maxZoom: 3 }, false);
   } else if (f.type === 'place' && DB.places[f.id]) {
     sel = { type: 'group', id: 'pl:' + f.id };
-    focusOn(ll(DB.places[f.id].pos), 3);
+    fit = () => focusOn(ll(DB.places[f.id].pos), 3);
   } else if (f.type === 'region' && DB.regionById[f.id]) {
     sel = { type: 'region', id: f.id };
-    const r = DB.regionById[f.id];
-    map.fitBounds(Lf.latLngBounds(r.polys.flat().map(([x, z]) => [z, x])), { ...sheetPadding(16, 0.34), maxZoom: 2.5 });
+    fit = () => fitTo(regionBounds(DB.regionById[f.id]), { ...sheetPadding(0.34), maxZoom: 2.5 }, false);
   }
+  animSheet = !!sel;
   buildLayers();
-  rerender();
+  rerender();               // the sheet first, so the fit uses the map's final size
+  syncSide(); fitMaxBounds();
+  fit?.();
+}
+
+/** A redrawn panel keeps its scroll (ticking a piece low in a long list must not jump to the top). */
+const scrolls = { more: 0, sheet: 0 };
+function keepScroll(root) {
+  for (const [k, q] of [['more', '.more-panel'], ['sheet', '.map-sheet']]) {
+    const p = root.querySelector(q);
+    if (!p) { scrolls[k] = 0; continue; }
+    if (p.dataset.kept) continue;
+    p.dataset.kept = '1';
+    if (!p.classList.contains('anim')) p.scrollTop = scrolls[k];
+    else scrolls[k] = 0;
+    p.addEventListener('scroll', () => { scrolls[k] = p.scrollTop; }, { passive: true });
+  }
 }
 
 export async function mount(root) {
   const el = root.querySelector('#map');
   if (!el) return;
-  if (map && map.getContainer() === el) { buildLayers(); applyFocus(); return; }
+  keepScroll(root);
+  if (map && map.getContainer() === el) { syncSide(); fitMaxBounds(); buildLayers(); applyFocus(); return; }
   Lf = await loadLeaflet();
   if (!el.isConnected) return;
   if (map) { map.remove(); map = null; }
   map = createMap(el, Lf);
   canvas = Lf.canvas({ padding: 0.3, tolerance: 6 });
+  boundsKey = '';
+  reach = null;
+  syncSide();
   fitMaxBounds();
-  map.on('resize', fitMaxBounds);
   if (lastView) map.setView(lastView.center, lastView.zoom);
   else map.fitBounds([[-5000, -6000], [5000, 6000]]);
   map.on('moveend', () => { lastView = { center: map.getCenter(), zoom: map.getZoom() }; updateCoords(); });
+  map.on('move', updateCoords);
+  map.on('mousemove', (e) => { hover = e.latlng; updateCoords(); });
+  map.on('mouseout', () => { hover = null; updateCoords(); });
   let pinState = map.getZoom() >= PIN_ZOOM;
   const setFar = () => el.classList.toggle('far', map.getZoom() < FAR_ZOOM);
   setFar();
@@ -367,6 +491,7 @@ export async function mount(root) {
 }
 
 export function unmount() {
+  hover = null;
   if (map) { lastView = { center: map.getCenter(), zoom: map.getZoom() }; map.remove(); map = null; layers = null; canvas = null; }
   moreOpen = false;
   sel = null;
@@ -383,7 +508,7 @@ export const actions = {
     save();
   },
   mapDeselect() { sel = null; buildLayers(); rerender(); },
-  mapMore() { moreOpen = !moreOpen; rerender(); },
+  mapMore() { moreOpen = !moreOpen; animMore = moreOpen; rerender(); },
   mapExtra(el) {
     const k = el.dataset.id;
     const mp = state.prefs.map;

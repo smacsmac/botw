@@ -172,14 +172,20 @@ function ressembleAArmurerie(o){
   for(const k of Object.keys(o.rec)) if(k.length > 200 || !k.includes('/')) return `clé invalide : ${k.slice(0, 40)}`;
   return null;
 }
+// Les clés : « profil/p2 » pour un utilisateur, « p2/found/<pièce> » pour ce
+// qu'il a (et « found/<pièce> », sans utilisateur, dans le format d'avant).
 function compte(o){
-  let pieces = 0, faits = 0;
+  let pieces = 0, faits = 0, profils = 0;
   for(const k of Object.keys(o.rec || {})){
-    if(k.startsWith('found/')) pieces++;
-    else if(k.startsWith('done/')) faits++;
+    const p = k.split('/');
+    if(p[0] === 'profil'){ profils++; continue; }
+    const coll = /^p\d$/.test(p[0]) ? p[1] : p[0];
+    if(coll === 'found') pieces++;
+    else if(coll === 'done') faits++;
   }
-  return { pieces, faits };
+  return { pieces, faits, profils };
 }
+const unOuPlus = (n, un, plus) => `${n} ${n === 1 ? un : plus}`;
 
 // Une écriture à la fois : la vérification de version et l'écriture ne
 // doivent pas se croiser entre deux requêtes.
@@ -231,7 +237,7 @@ async function poigne(req, res){
           await writeAtomic(DATA, out);
           etag = empreinte(out); docCourant = o;
           const n = compte(o);
-          log(`  ← ${heure()}  ${n.pieces} pièce${n.pieces !== 1 ? 's' : ''} trouvée${n.pieces !== 1 ? 's' : ''}, ${n.faits} lieu${n.faits !== 1 ? 'x' : ''} coché${n.faits !== 1 ? 's' : ''}${o.by ? '  (' + String(o.by).slice(0, 24) + ')' : ''}`);
+          log(`  ← ${heure()}  ${unOuPlus(n.pieces, 'pièce trouvée', 'pièces trouvées')}, ${unOuPlus(n.faits, 'lieu coché', 'lieux cochés')}, ${unOuPlus(n.profils, 'utilisateur', 'utilisateurs')}${o.by ? '  (' + String(o.by).slice(0, 24) + ')' : ''}`);
           return json(res, 200, { ok: true, etag, ...n }, { ETag: etag });
         }catch(err){ return json(res, 500, { error: err.message }); }
       });
@@ -292,7 +298,7 @@ server.listen(PORT, '0.0.0.0', () => {
   const n = docCourant ? compte(docCourant) : null;
   log('\n  botw-sync — l\'Armurerie d\'Hyrule sur le PC');
   log('  ' + '─'.repeat(52));
-  log(`  données    ${DATA}${n ? `  (${n.pieces} pièces trouvées, ${n.faits} lieux cochés)` : '  (nouveau)'}`);
+  log(`  données    ${DATA}${n ? `  (${unOuPlus(n.pieces, 'pièce trouvée', 'pièces trouvées')}, ${unOuPlus(n.faits, 'lieu coché', 'lieux cochés')}, ${unOuPlus(n.profils, 'utilisateur', 'utilisateurs')})` : '  (nouveau)'}`);
   log(`  copies     ${BACKUPS}  (${KEEP} dernières)`);
 
   const d = dossierCert();

@@ -1,8 +1,8 @@
 // Settings: language, visibility, hidden sets, backup, install, credits.
 import { html, icon } from '../ui.js';
-import { t, L } from '../i18n.js';
+import { t, L, profileName } from '../i18n.js';
 import { DB, setVisibleByPrefs } from '../data.js';
-import { state, save, exportState, importState, resetState } from '../state.js';
+import { state, save, exportState, importState, resetState, activeProfile } from '../state.js';
 import { setArt } from '../components.js';
 import { syncAvailable, syncNow, statusText, SY, newerOnPC, localBuild } from '../sync.js';
 
@@ -84,7 +84,7 @@ export function render() {
       ${newerOnPC() ? html`<button class="btn block" data-act="reloadApp">${icon('download')}${t('sync_newer')} · ${t('reload')}</button>` : ''}
     </div>` : ''}
 
-    <div class="section-title">${t('progress')}</div>
+    <div class="section-title">${t('progress')} · ${profileName(activeProfile())}</div>
     <div class="card pad stack">
       <button class="btn ghost block" data-act="exportState">${icon('download')}${t('export')}</button>
       <label class="btn ghost block" style="position:relative">${icon('upload')}${t('import')}<input type="file" accept="application/json,.json" data-import style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
@@ -135,7 +135,7 @@ export const actions = {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
-  resetState(el, { toast }) { if (confirm(t('reset_confirm'))) { resetState(); toast(t('reset_done')); } },
+  resetState(el, { toast }) { if (confirm(t('reset_confirm', { name: profileName(activeProfile()) }))) { resetState(); toast(t('reset_done')); } },
   async downloadTiles() {
     if (tiles.running) return;
     tiles.running = true; tiles.failed = 0;

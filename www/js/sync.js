@@ -2,16 +2,20 @@
 //
 // When the app is served by botw-sync.mjs (on the PC, also shown in the hub),
 // every device keeps its own copy and works offline, and the PC keeps one
-// file that they all merge with, record by record: a piece found, an upgrade
-// level, a tracked piece, a hidden set, a material count, a shrine done, a
-// shared setting. Each record carries the time it last changed and a deletion
-// leaves a dated "gone" mark, so what was unticked on one device is not
-// ticked again by another. The newest wins; a tie goes to the PC's copy.
+// file that they all merge with, record by record: a profile (its name and
+// color), and for each profile a piece found, an upgrade level, a tracked
+// piece, a hidden set, a material count, a shrine done, a shared setting.
+// Each record carries the time it last changed and a deletion leaves a dated
+// "gone" mark, so what was unticked on one device is not ticked again by
+// another. The newest wins; a tie goes to the PC's copy.
+//
+// Keys: `profil/p2` for a profile, `p2/found/<piece>` for its records. Which
+// profile is active stays on each device.
 //
 // Served from anywhere else (GitHub Pages), this module does nothing: the
 // server writes its build into <meta name="botw-build">, the static copy
 // keeps the placeholder.
-import { state, save, onChange } from './state.js';
+import { state, save, onChange, profiles, profileState, readProfileState, setProfiles, PROFILE_IDS } from './state.js';
 import { t } from './i18n.js';
 import { toast } from './ui.js';
 
@@ -20,11 +24,13 @@ const COLLS = ['found', 'level', 'tracked', 'hiddenSets', 'have', 'done'];
 // Shared settings. Map layers, filters and sort orders stay on each device:
 // a phone and a PC don't want the same.
 const SETTINGS = {
-  lang: { get: () => state.lang, set: (v) => { state.lang = v; }, def: undefined },
-  showDLC: { get: () => state.prefs.showDLC, set: (v) => { state.prefs.showDLC = v; }, def: true },
-  showAmiibo: { get: () => state.prefs.showAmiibo, set: (v) => { state.prefs.showAmiibo = v; }, def: true },
+  lang: { get: (s) => s.lang, set: (s, v) => { s.lang = v; }, def: undefined },
+  showDLC: { get: (s) => s.prefs.showDLC, set: (s, v) => { s.prefs.showDLC = v; }, def: true },
+  showAmiibo: { get: (s) => s.prefs.showAmiibo, set: (s, v) => { s.prefs.showAmiibo = v; }, def: true },
 };
 const GONE_DAYS = 90;
+const FORMAT = 2;                                          // 1: one profile, keys without a profile
+const LEGACY = /^(found|level|tracked|hiddenSets|have|done|settings)\//;
 
 const meta = document.querySelector('meta[name="botw-build"]');
 const BUILD = meta && meta.content && meta.content !== '__BUILD__' ? meta.content : '';
@@ -35,6 +41,8 @@ let st = { h: null, t: {}, gone: {}, dirty: false, etag: null, last: 0, id: '' }
 function loadSt() {
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* start fresh */ }
   if (!st.id) st.id = Math.random().toString(36).slice(2, 10);
+  // bookkeeping of the single-profile format: start over (a first look, so the PC's copy wins)
+  if (st.v !== FORMAT) st = { h: null, t: {}, gone: {}, dirty: false, etag: null, last: st.last || 0, id: st.id, v: FORMAT };
 }
 function saveSt() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage full */ } }
 
@@ -45,9 +53,29 @@ const device = () => (/Android/i.test(navigator.userAgent) ? 'Android' : /iPhone
 const empty = (v) => v === undefined || v === null || v === false || v === 0;
 function flatten() {
   const out = new Map();
-  for (const c of COLLS) for (const [k, v] of Object.entries(state[c] || {})) if (!empty(v)) out.set(c + '/' + k, v);
-  for (const [k, s] of Object.entries(SETTINGS)) { const v = s.get(); if (v !== undefined && v !== null) out.set('settings/' + k, v); }
+  for (const p of profiles.list) {
+    out.set('profil/' + p.id, { name: p.name || '', color: p.color || 'sheikah' });
+    const s = profileState(p.id);
+    for (const c of COLLS) for (const [k, v] of Object.entries(s[c] || {})) if (!empty(v)) out.set(`${p.id}/${c}/${k}`, v);
+    for (const [k, d] of Object.entries(SETTINGS)) { const v = d.get(s); if (v !== undefined && v !== null) out.set(`${p.id}/settings/${k}`, v); }
+  }
   return out;
+}
+
+/** The PC's copy in the single-profile format: its records become the first profile's. */
+function upgrade(R) {
+  const rec = { ...(R.rec || {}) }, t = { ...(R.t || {}) }, gone = { ...(R.gone || {}) };
+  let old = false;
+  for (const k of Object.keys(rec)) {
+    if (!LEGACY.test(k)) continue;
+    old = true;
+    const nk = 'p1/' + k;
+    if (!(nk in rec) && !(nk in gone)) { rec[nk] = rec[k]; t[nk] = t[k]; }
+    delete rec[k]; delete t[k];
+  }
+  for (const k of Object.keys(gone)) if (LEGACY.test(k)) { old = true; delete gone[k]; }
+  if (old && !Object.keys(rec).some((k) => k.startsWith('profil/'))) { rec['profil/p1'] = { name: '', color: 'sheikah' }; t['profil/p1'] = 0; }
+  return { rec, t, gone };
 }
 
 // cyrb53: a short fingerprint of each record, to tell what changed without
@@ -109,16 +137,36 @@ function sig(D) {
 /** Put the merged records into the app. Returns how many records changed. */
 function apply(M) {
   const before = flatten();
-  for (const c of COLLS) {
-    const out = {};
-    for (const k of Object.keys(M.rec)) if (k.startsWith(c + '/')) out[k.slice(c.length + 1)] = M.rec[k];
-    state[c] = out;
+  let ids = Object.keys(M.rec).filter((k) => k.startsWith('profil/')).map((k) => k.slice(7)).filter((id) => PROFILE_IDS.includes(id)).sort();
+  if (!ids.length) {
+    // every profile deleted somewhere: keep this device's first one, as new
+    const p = profiles.list[0], k = 'profil/' + p.id;
+    M.rec[k] = { name: p.name || '', color: p.color || 'sheikah' }; M.t[k] = Date.now(); delete M.gone[k];
+    ids = [p.id];
   }
-  for (const [k, s] of Object.entries(SETTINGS)) {
-    const key = 'settings/' + k;
-    if (key in M.rec) s.set(M.rec[key]);
-    else if (M.gone[key] != null && s.def !== undefined) s.set(s.def);
+  // what belongs to no profile any more (changed somewhere after the profile was deleted) goes too
+  for (const k of Object.keys(M.rec)) {
+    const pid = k.split('/')[0];
+    if (k.startsWith('profil/') ? !ids.includes(k.slice(7)) : !ids.includes(pid)) { delete M.rec[k]; delete M.t[k]; M.gone[k] = Date.now(); }
   }
+  const byProfile = {};
+  for (const k of Object.keys(M.rec)) { const i = k.indexOf('/'); (byProfile[k.slice(0, i)] ||= []).push(k); }
+  const states = {};
+  for (const id of ids) {
+    const s = id === profiles.active ? state : readProfileState(id);
+    for (const c of COLLS) s[c] = {};
+    for (const k of byProfile[id] || []) {
+      const [, c, ...rest] = k.split('/');
+      if (COLLS.includes(c)) s[c][rest.join('/')] = M.rec[k];
+    }
+    for (const [k, d] of Object.entries(SETTINGS)) {
+      const key = `${id}/settings/${k}`;
+      if (key in M.rec) d.set(s, M.rec[key]);
+      else if (M.gone[key] != null && d.def !== undefined) d.set(s, d.def);
+    }
+    states[id] = s;
+  }
+  setProfiles(ids.map((id) => ({ id, ...M.rec['profil/' + id] })), states);
   const after = flatten();
   let n = 0;
   for (const k of new Set([...before.keys(), ...after.keys()])) {
@@ -162,13 +210,13 @@ export async function syncNow(manual = false) {
         g = await getDoc(false);              // something to send: merge with the real thing
       }
       const R = g.doc || { rec: {}, t: {}, gone: {} };
-      const M = merge(localDoc(), R);
+      const M = merge(localDoc(), upgrade(R));
       applying = true;
       const n = apply(M);
       applying = false;
       if (n) { SY.got += n; save({ silent: true }); refreshSoon(); }
       if (!g.doc || sig(M) !== sig(R)) {
-        const body = JSON.stringify({ _app: 'botw', v: 1, at: Date.now(), by: device(), ...M });
+        const body = JSON.stringify({ _app: 'botw', v: FORMAT, at: Date.now(), by: device(), ...M });
         const p = await fetchT(url('donnees'), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': g.etag || '*' }, body }, 20000);
         if (p.status === 412) { st.etag = null; continue; }   // another device wrote first: merge again
         if (!p.ok) { let why = 'HTTP ' + p.status; try { why = (await p.json()).error || why; } catch (e) { /* keep */ } throw new Error(why); }

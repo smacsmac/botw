@@ -56,7 +56,7 @@ export function setCard(set) {
   const eff = setEffectKey(set);
   const effLabel = eff ? L(effectInfo(eff).name) : (set.bonus ? L(effectInfo(set.bonus).name) : t(ps.length === 1 ? 'n_piece' : 'n_pieces', { n: ps.length }));
   const pct = Math.round((prog.found / prog.total) * 100);
-  return html`<div class="set-cell" style="position:relative">
+  return html`<div class="set-cell">
     <a class="card set-card ${prog.complete ? 'complete' : ''} ${hidden ? 'is-hidden' : ''}" href="#/set/${set.id}">
       ${setArt(set)}
       <div class="badges">${catBadges(set)}${tracked ? html`<span class="badge track">${t('tracked')}</span>` : ''}</div>
@@ -69,11 +69,6 @@ export function setCard(set) {
         </div>
       </div>
     </a>
-    <div class="card-actions">
-      ${hidden
-        ? html`<button class="mini-btn" data-act="unhideSet" data-id="${set.id}" aria-label="${t('unhide_set')}" title="${t('unhide_set')}">${icon('eye')}</button>`
-        : html`<button class="mini-btn" data-act="hideSet" data-id="${set.id}" aria-label="${t('hide_set')}" title="${t('hide_set')}">${icon('eyeOff')}</button>`}
-    </div>
   </div>`;
 }
 
