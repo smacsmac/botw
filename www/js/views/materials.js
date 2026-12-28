@@ -1,4 +1,4 @@
-// Materials needed for everything the user is looking for.
+// Materials needed for everything the user tracks.
 import { html, icon, norm } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { DB, isTracked, isFound, materialTotals, sortMaterialEntries, piecesOf, levelOf, pieceVisibleByPrefs } from '../data.js';
@@ -13,7 +13,7 @@ export function trackedPieces() {
 let query = '';
 
 /**
- * Can this material be sold? keep: the armor you're looking for still needs it;
+ * Can this material be sold? keep: the armor you track still needs it;
  * maybe: only armor you already own (not maxed) uses it; sell: nothing you own needs it.
  */
 export function materialVerdict(mid) {

@@ -191,6 +191,7 @@ function buildLayers() {
   if (!map) return;
   if (layers) layers.forEach((l) => l.remove());
   layers = [];
+  points = [];
   const mp = state.prefs.map;
 
   if (mp.regions) {
@@ -226,6 +227,7 @@ function buildLayers() {
       m.bindTooltip(esc(L(f.name)), { className: 'pin-tip', direction: 'top', offset: [0, -14] });
       m.on('click', (e) => { Lf.DomEvent.stopPropagation(e); select({ type: 'fairy', id: f.id }); });
       g.addLayer(m);
+      points.push({ m, ll: m.getLatLng(), size: 30, tip: -14 });
     }
     g.addTo(map); layers.push(g);
   }
@@ -251,9 +253,11 @@ function buildLayers() {
           keyboard: false,
         });
       }
-      m.bindTooltip(esc(L(e.name)), { className: 'pin-tip', direction: 'top', offset: [0, kind === 'korok' ? -6 : -13] });
+      const dot = kind === 'korok' && !target;   // the 900 seed dots stay where they are
+      m.bindTooltip(esc(L(e.name)), { className: 'pin-tip', direction: 'top', offset: [0, dot ? -6 : -13] });
       m.on('click', (ev) => { Lf.DomEvent.stopPropagation(ev); select({ type: 'extra', kind, id: e.id }); });
       g.addLayer(m);
+      if (!dot) points.push({ m, ll: m.getLatLng(), size: 26, tip: -13 });
     }
     g.addTo(map); layers.push(g);
   }
@@ -281,9 +285,103 @@ function buildLayers() {
       m.bindTooltip(esc(grp.place ? L(grp.place.name) : L(showP.name)), { className: 'pin-tip', direction: 'top', offset: [0, -20] });
       m.on('click', (e) => { Lf.DomEvent.stopPropagation(e); select({ type: 'group', id: grp.key }); });
       g.addLayer(m);
+      points.push({ m, ll: m.getLatLng(), size: 40, tip: -20 });
     }
     g.addTo(map); layers.push(g);
   }
+  spread();
+}
+
+// ---------------------------------------------------------------- markers on the same spot
+// A shrine and an armor shop in the same village, a Great Fairy beside a
+// stable: markers that cover each other move apart so each can be seen and
+// tapped, joined to their real spot by a short line and a dot. A few on one
+// spot open out like a flower around it; in a crowded town, those still
+// touching are then pushed apart, never further than REACH from their spot.
+// Worked out again at every zoom (what overlaps depends on it); from far away
+// (below FAR_ZOOM) they are left as they are.
+let points = [];           // every round marker: { m, ll, size (px), tip (tooltip offset) }
+let legs = null;           // the lines from a moved marker to its spot
+const FLOWER_MAX = 8;      // up to this many on one spot: a flower
+const REACH = 70;          // px: the furthest a marker moves
+const GAP = 0.82;          // two discs may overlap by 18 %
+
+function place(o, dx, dy) {
+  const el = o.m.getElement()?.firstElementChild;
+  if (el) el.style.translate = dx || dy ? `${dx}px ${dy}px` : '';
+  const tt = o.m.getTooltip();
+  if (tt) tt.options.offset = Lf.point(dx, dy + o.tip);
+}
+
+/** Pairs of markers closer than they may be, through a grid (no pair is looked at twice). */
+function closePairs(pos, sizes, f) {
+  const CELL = 44, cells = new Map(), key = (x, y) => x + ',' + y;
+  pos.forEach((q, i) => { const k = key(Math.floor(q.x / CELL), Math.floor(q.y / CELL)); (cells.get(k) || cells.set(k, []).get(k)).push(i); });
+  pos.forEach((q, i) => {
+    const cx = Math.floor(q.x / CELL), cy = Math.floor(q.y / CELL);
+    for (let ax = cx - 1; ax <= cx + 1; ax++) for (let ay = cy - 1; ay <= cy + 1; ay++) {
+      for (const j of cells.get(key(ax, ay)) || []) {
+        if (j <= i) continue;
+        const want = (sizes[i] + sizes[j]) / 2 * GAP, d = q.distanceTo(pos[j]);
+        if (d < want) f(i, j, d, want);
+      }
+    }
+  });
+}
+
+function spread() {
+  if (!map) return;
+  if (legs) { legs.remove(); legs = null; }
+  const z = map.getZoom();
+  const home = points.map((o) => map.project(o.ll, z));
+  if (z < FAR_ZOOM) { points.forEach((o) => place(o, 0, 0)); return; }
+  const sizes = points.map((o) => o.size);
+  const pos = home.map((q) => q.clone());
+
+  // 1. heaps: markers that overlap, chained (a spot with three things)
+  const up = points.map((_, i) => i);
+  const root = (i) => (up[i] === i ? i : (up[i] = root(up[i])));
+  closePairs(home, sizes, (i, j) => { up[root(i)] = root(j); });
+  const heaps = new Map();
+  points.forEach((_, i) => { const r = root(i); (heaps.get(r) || heaps.set(r, []).get(r)).push(i); });
+
+  // 2. a small heap opens out like a flower; each keeps its side of the middle
+  for (const h of heaps.values()) {
+    if (h.length < 2 || h.length > FLOWER_MAX) continue;
+    const c = h.reduce((a, i) => a.add(home[i]), Lf.point(0, 0)).divideBy(h.length);
+    const ang = (i) => (home[i].distanceTo(c) < 0.5 ? null : Math.atan2(home[i].y - c.y, home[i].x - c.x));
+    h.sort((a, b) => (ang(a) ?? 9) - (ang(b) ?? 9) || a - b);
+    const big = Math.max(...h.map((i) => sizes[i]));
+    const r = h.length === 2 ? big * 0.5 : (big * 0.5) / Math.sin(Math.PI / h.length);
+    const a0 = ang(h[0]) ?? (h.length === 2 ? Math.PI : -Math.PI / 2);
+    h.forEach((i, k) => { const a = a0 + (2 * Math.PI * k) / h.length; pos[i] = c.add(Lf.point(Math.cos(a) * r, Math.sin(a) * r)); });
+  }
+
+  // 3. what still touches (a crowded town, a flower against its neighbor) is pushed apart
+  for (let it = 0; it < 24; it++) {
+    let any = false;
+    closePairs(pos, sizes, (i, j, d, want) => {
+      any = true;
+      const dir = d > 0.01 ? pos[j].subtract(pos[i]).divideBy(d) : Lf.point(Math.cos(i + j), Math.sin(i + j));
+      const push = dir.multiplyBy((want - d) / 2 + 0.5);
+      pos[i] = pos[i].subtract(push); pos[j] = pos[j].add(push);
+    });
+    pos.forEach((q, i) => { const off = q.subtract(home[i]), d = off.distanceTo(Lf.point(0, 0)); if (d > REACH) pos[i] = home[i].add(off.multiplyBy(REACH / d)); });
+    if (!any) break;
+  }
+
+  const lines = [];
+  points.forEach((o, i) => {
+    const dx = Math.round(pos[i].x - home[i].x), dy = Math.round(pos[i].y - home[i].y);
+    if (Math.abs(dx) + Math.abs(dy) < 3) { place(o, 0, 0); return; }
+    place(o, dx, dy);
+    lines.push([map.unproject(home[i], z), map.unproject(pos[i], z)]);
+  });
+  if (!lines.length) return;
+  legs = Lf.layerGroup([
+    ...lines.map((l) => Lf.polyline(l, { color: '#fff', weight: 1.5, opacity: 0.6, interactive: false })),
+    ...lines.map((l) => Lf.circleMarker(l[0], { radius: 2.5, weight: 0, fillColor: '#fff', fillOpacity: 0.85, interactive: false })),
+  ]).addTo(map);
 }
 
 const regionBounds = (r) => Lf.latLngBounds(r.polys.flat().map(([x, z]) => [z, x]));
@@ -481,7 +579,7 @@ export async function mount(root) {
   let pinState = map.getZoom() >= PIN_ZOOM;
   const setFar = () => el.classList.toggle('far', map.getZoom() < FAR_ZOOM);
   setFar();
-  map.on('zoomend', () => { setFar(); const now = map.getZoom() >= PIN_ZOOM; if (now !== pinState) { pinState = now; buildLayers(); } });
+  map.on('zoomend', () => { setFar(); const now = map.getZoom() >= PIN_ZOOM; if (now !== pinState) { pinState = now; buildLayers(); } else spread(); });
   map.on('click', () => {
     if (sel || moreOpen) { sel = null; moreOpen = false; buildLayers(); rerender(); }
   });
@@ -492,7 +590,7 @@ export async function mount(root) {
 
 export function unmount() {
   hover = null;
-  if (map) { lastView = { center: map.getCenter(), zoom: map.getZoom() }; map.remove(); map = null; layers = null; canvas = null; }
+  if (map) { lastView = { center: map.getCenter(), zoom: map.getZoom() }; map.remove(); map = null; layers = null; canvas = null; legs = null; points = []; }
   moreOpen = false;
   sel = null;
   forced = null;

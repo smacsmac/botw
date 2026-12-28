@@ -3,7 +3,7 @@ import { html, icon } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { DB, piecesOf, setProgress, setVisibleByPrefs, isFound, isTracked, searchMatch, pieceVisibleByPrefs } from '../data.js';
 import { state, save } from '../state.js';
-import { setCard, emptyState } from '../components.js';
+import { setCard, setRow, emptyState } from '../components.js';
 
 const GROUPS = [
   ['base', 'cat_base'],
@@ -40,13 +40,14 @@ export function render() {
   const complete = collected.filter((s) => setProgress(s).complete).length;
 
   const f = state.prefs.setFilter;
+  const asList = state.prefs.setView === 'list';
   const chip = (id, label) => html`<button class="chip ${f === id ? 'on' : ''}" data-act="setFilter" data-id="${id}">${label}</button>`;
 
   const groups = GROUPS.map(([cat, label]) => {
     const sets = visibleSets.filter((s) => s.cat === cat && (showHidden || !state.hiddenSets[s.id]) && filterSet(s));
     if (!sets.length) return '';
     return html`<div class="group-head"><h2>${t(label)}</h2><span class="dim">${sets.length}</span></div>
-      <div class="set-grid">${sets.map(setCard)}</div>`;
+      ${asList ? html`<div class="set-list">${sets.map(setRow)}</div>` : html`<div class="set-grid">${sets.map(setCard)}</div>`}`;
   });
   const anything = groups.some((g) => g !== '');
 
@@ -61,7 +62,13 @@ export function render() {
       </div>
     </div>
     <div class="toolbar">
-      <label class="search">${icon('search')}<input id="setSearch" type="search" placeholder="${t('search_placeholder')}" value="${query}" autocomplete="off" enterkeyhint="search"></label>
+      <div class="toolbar-row">
+        <label class="search">${icon('search')}<input id="setSearch" type="search" placeholder="${t('search_placeholder')}" value="${query}" autocomplete="off" enterkeyhint="search"></label>
+        <div class="seg view-seg" role="group" aria-label="${t('view_mode')}">
+          <button class="${asList ? '' : 'on'}" data-act="setView" data-id="grid" aria-pressed="${!asList}" aria-label="${t('view_grid')}" title="${t('view_grid')}">${icon('grid')}</button>
+          <button class="${asList ? 'on' : ''}" data-act="setView" data-id="list" aria-pressed="${asList}" aria-label="${t('view_list')}" title="${t('view_list')}">${icon('list')}</button>
+        </div>
+      </div>
       <div class="chips">
         ${chip('all', t('filter_all'))}${chip('todo', t('filter_todo'))}${chip('found', t('filter_found'))}${chip('tracked', t('filter_tracked'))}
       </div>
@@ -86,6 +93,7 @@ export function mount(root) {
 export const actions = {
   setFilter(el) { state.prefs.setFilter = el.dataset.id; save(); },
   toggleShowHidden() { state.prefs.showHidden = !state.prefs.showHidden; save(); },
+  setView(el) { state.prefs.setView = el.dataset.id === 'list' ? 'list' : 'grid'; save(); },
 };
 
 export const wide = true;   // the grid may use the whole width of a large screen

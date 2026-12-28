@@ -72,6 +72,28 @@ export function setCard(set) {
   </div>`;
 }
 
+/** One set on one line (the list view of the Sets tab). */
+export function setRow(set) {
+  const prog = setProgress(set);
+  const ps = piecesOf(set);
+  const tracked = ps.some(isTracked);
+  const hidden = !!state.hiddenSets[set.id];
+  const eff = setEffectKey(set);
+  const effLabel = eff ? L(effectInfo(eff).name) : (set.bonus ? L(effectInfo(set.bonus).name) : t(ps.length === 1 ? 'n_piece' : 'n_pieces', { n: ps.length }));
+  const pct = Math.round((prog.found / prog.total) * 100);
+  return html`<a class="card set-row ${prog.complete ? 'complete' : ''} ${hidden ? 'is-hidden' : ''}" href="#/set/${set.id}">
+    <div class="set-row-main">
+      <div class="set-name">${L(set.name)}</div>
+      <div class="set-meta">${catBadges(set)}${tracked ? html`<span class="badge track">${t('tracked')}</span>` : ''}<span class="eff">${effLabel}</span></div>
+      <div class="set-foot">
+        <div class="progress ${prog.complete ? 'done' : ''}"><i style="width:${pct}%"></i></div>
+        <span class="count">${prog.found}/${prog.total}</span>
+      </div>
+    </div>
+    <div class="set-row-pieces">${ps.map((p) => slot(p, 42))}</div>
+  </a>`;
+}
+
 export function slotLabel(p) { return t('slot_' + p.slot); }
 
 export function defRange(p) {

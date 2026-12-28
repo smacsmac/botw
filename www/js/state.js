@@ -36,6 +36,7 @@ function defaults() {
       showAmiibo: true,
       showHidden: false,
       setFilter: 'all',
+      setView: 'grid',     // 'grid' | 'list' (one set per line)
       setCats: { base: true, dlc: true, amiibo: true },
       matSort: 'cat',
       matHideDone: false,
