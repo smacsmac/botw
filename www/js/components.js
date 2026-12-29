@@ -81,17 +81,39 @@ export function setRow(set) {
   const eff = setEffectKey(set);
   const effLabel = eff ? L(effectInfo(eff).name) : (set.bonus ? L(effectInfo(set.bonus).name) : t(ps.length === 1 ? 'n_piece' : 'n_pieces', { n: ps.length }));
   const pct = Math.round((prog.found / prog.total) * 100);
-  return html`<a class="card set-row ${prog.complete ? 'complete' : ''} ${hidden ? 'is-hidden' : ''}" href="#/set/${set.id}">
-    <div class="set-row-main">
+  return html`<div class="card set-row ${prog.complete ? 'complete' : ''} ${hidden ? 'is-hidden' : ''}">
+    <a class="set-row-main" href="#/set/${set.id}">
       <div class="set-name">${L(set.name)}</div>
       <div class="set-meta">${catBadges(set)}${tracked ? html`<span class="badge track">${t('tracked')}</span>` : ''}<span class="eff">${effLabel}</span></div>
       <div class="set-foot">
         <div class="progress ${prog.complete ? 'done' : ''}"><i style="width:${pct}%"></i></div>
         <span class="count">${prog.found}/${prog.total}</span>
       </div>
+    </a>
+    <div class="set-row-pieces">${ps.map((p) => quickSlot(p))}</div>
+  </div>`;
+}
+
+/** A piece of the list view: tap it to mark it found or set its level, without leaving the list. */
+function quickSlot(p) {
+  const lvl = levelOf(p);
+  return html`<button class="quick-slot" data-act="quickPiece" data-id="${p.id}" aria-haspopup="dialog" aria-label="${L(p.name)}${lvl ? ` ★${lvl}` : ''}">${slot(p, 42)}${lvl ? html`<span class="lv">${lvl}★</span>` : ''}</button>`;
+}
+
+/** The small box a quick slot opens: found, level, and the way to the piece's page. */
+export function quickPieceBox(p) {
+  const found = isFound(p);
+  return html`<div class="qp-head">
+      ${slot(p, 46)}
+      <div class="qp-txt"><b>${L(p.name)}</b><span class="small muted">${L(DB.setById[p.set].name)} · ${slotLabel(p)}</span></div>
+      <a class="mini-btn" href="#/piece/${p.id}" aria-label="${t('open_piece')}" title="${t('open_piece')}">${icon('chev')}</a>
     </div>
-    <div class="set-row-pieces">${ps.map((p) => slot(p, 42))}</div>
-  </a>`;
+    <button class="btn block ${found ? 'green' : 'ghost'}" data-act="toggleFound" data-id="${p.id}" aria-pressed="${found}">${icon('check')}${found ? t('found') : t('mark_found')}</button>
+    ${(p.up || []).length ? html`<div class="small muted qp-lbl">${t('my_level')}</div>
+    <div class="level-picker">
+      <button class="zero ${levelOf(p) === 0 ? 'on' : ''}" data-act="setLevel" data-id="${p.id}" data-level="0">${t('level_zero')}</button>
+      ${p.up.map((_, i) => html`<button class="${levelOf(p) >= i + 1 ? 'on' : ''}" data-act="setLevel" data-id="${p.id}" data-level="${i + 1}" aria-label="★${i + 1}">★</button>`)}
+    </div>` : ''}`;
 }
 
 export function slotLabel(p) { return t('slot_' + p.slot); }
@@ -102,22 +124,31 @@ export function defRange(p) {
   return d.length > 1 ? `${d[0]} → ${d[d.length - 1]}` : String(d[0]);
 }
 
+/**
+ * The piece's upgrade level as stars to tap: ★3 sets level 3; tapping the
+ * star of the current level takes it down one (★1 again: not upgraded).
+ */
+export function levelStars(p) {
+  const up = p.up || [];
+  if (!up.length) return '';
+  const lvl = levelOf(p);
+  return html`<div class="lvl-stars" role="group" aria-label="${t('my_level')}">${up.map((_, i) => html`<button class="${lvl >= i + 1 ? 'on' : ''}" data-act="setLevel" data-id="${p.id}" data-level="${lvl === i + 1 ? i : i + 1}" aria-label="★${i + 1}" aria-pressed="${lvl >= i + 1}">★</button>`)}</div>`;
+}
+
 export function pieceRow(p, { showSet = false } = {}) {
   const found = isFound(p);
-  const lvl = levelOf(p);
-  const upgradable = (p.up || []).length > 0;
   const sub = [slotLabel(p)];
   if (p.def && p.def.length) sub.push(html`<span class="def">${icon('shield')}${defRange(p)}</span>`);
   if (showSet) sub.push(L(DB.setById[p.set].name));
   return html`<div class="piece-row">
-    <a href="#/piece/${p.id}" style="display:contents;color:inherit">
-      ${slot(p, 58)}
-      <div class="txt">
+    <a href="#/piece/${p.id}" class="pr-slot">${slot(p, 58)}</a>
+    <div class="txt">
+      <a href="#/piece/${p.id}" class="pr-name">
         <div class="name">${L(p.name)}</div>
         <div class="sub">${sub.map((s, i) => html`${i ? ' · ' : ''}${s}`)}</div>
-        ${upgradable ? html`<div>${stars(lvl)}</div>` : ''}
-      </div>
-    </a>
+      </a>
+      ${levelStars(p)}
+    </div>
     <button class="check-btn ${found ? 'on' : ''}" data-act="toggleFound" data-id="${p.id}" aria-pressed="${found}" aria-label="${found ? t('found') : t('mark_found')}">${icon('check')}</button>
   </div>`;
 }

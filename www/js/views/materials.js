@@ -1,7 +1,7 @@
 // Materials needed for everything the user tracks.
 import { html, icon, norm } from '../ui.js';
 import { t, L } from '../i18n.js';
-import { DB, isTracked, isFound, materialTotals, sortMaterialEntries, piecesOf, levelOf, pieceVisibleByPrefs } from '../data.js';
+import { DB, isTracked, isFound, materialTotals, sortMaterialEntries, piecesOf, levelOf, pieceVisibleByPrefs, materialHomes } from '../data.js';
 import { state, save, setFlag } from '../state.js';
 import { matImg, emptyState } from '../components.js';
 
@@ -133,6 +133,7 @@ export function render() {
       <a href="#/material/${mid}" class="txt">
         <div class="t1">${L(m.name)}</div>
         <div class="t2">${breakdown}</div>
+        ${(() => { const h = materialHomes(mid).homes; return h.length ? html`<div class="t3">${icon('pin')}${t('mat_regions_home')} : ${h.map((r) => L(DB.regionById[r].name)).join(', ')}</div>` : ''; })()}
       </a>
       <div class="right">
         <div class="qty ${left === 0 ? 'ok' : ''}">${left === 0 ? '✓' : '×' + left}</div>
@@ -178,21 +179,9 @@ export function mount(root) {
       window.__rerender?.({ keepFocus: '#matSearch', caret: search.selectionStart });
     });
   }
-  root.querySelectorAll('input[data-have]').forEach((inp) => {
-    if (inp._bound) return;
-    inp._bound = true;
-    inp.addEventListener('change', () => {
-      const v = Math.max(0, Math.min(9999, parseInt(inp.value, 10) || 0));
-      if (v) state.have[inp.dataset.have] = v; else delete state.have[inp.dataset.have];
-      save();
-    });
-    inp.addEventListener('focus', () => inp.select());
-  });
 }
 
 export const actions = {
-  haveInc(el) { const id = el.dataset.id; state.have[id] = (state.have[id] || 0) + 1; save(); },
-  haveDec(el) { const id = el.dataset.id; const v = Math.max(0, (state.have[id] || 0) - 1); if (v) state.have[id] = v; else delete state.have[id]; save(); },
   matSort(el) { state.prefs.matSort = el.dataset.id; save(); },
   matHideDone() { state.prefs.matHideDone = !state.prefs.matHideDone; save(); },
   untrack(el, { toast }) { el.dataset.id.split(',').forEach((id) => setFlag('tracked', id, false)); toast(t('untracked_toast')); save(); },

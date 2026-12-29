@@ -2,7 +2,6 @@
 import { html, icon, stars, copyText, fmt } from '../ui.js';
 import { t, L, lang } from '../i18n.js';
 import { DB, setOf, piecesOf, isFound, isTracked, levelOf, spotsOf, materialTotals, sortMaterialEntries } from '../data.js';
-import { state, save, setFlag } from '../state.js';
 import { slot, effectChip, effectChips, bonusHint, slotLabel, matPill, matPills, emptyState } from '../components.js';
 import { loadLeaflet, createMap, ll, fmtCoord } from '../mapcore.js';
 
@@ -172,14 +171,6 @@ export async function mount(root) {
 }
 
 export const actions = {
-  setLevel(el, { haptic }) {
-    const id = el.dataset.id;
-    const lvl = Number(el.dataset.level);
-    if (lvl) state.level[id] = lvl; else delete state.level[id];
-    if (lvl > 0) setFlag('found', id, true); // owning an upgraded piece means you found it
-    haptic();
-    save();
-  },
   copyCoords(el, { toast }) {
     const s = spotsOf(DB.pieces[el.dataset.id])[Number(el.dataset.i) || 0];
     if (!s) return;

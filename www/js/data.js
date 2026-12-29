@@ -159,6 +159,42 @@ export function materialTotals(pieces, { fromZero = false } = {}) {
   return out;
 }
 
+// ---------------------------------------------------------------- where materials are
+// m.regions = { regionId: n }: how many of its sources the game places in each
+// region (the plants, insects, fish or ore to pick, the monsters that drop
+// it). m.anywhere: found all over Hyrule whatever the region (star fragments).
+// A material's homes are the few regions that hold most of it: leave them
+// without it and it is a long way back.
+const HOME_SHARE = 0.8;   // the homes hold this share of its sources…
+const HOME_MAX = 4;       // …in this many regions at most; else it is everywhere
+const homesCache = new Map();
+export function materialHomes(mid) {
+  if (homesCache.has(mid)) return homesCache.get(mid);
+  const m = DB.materials[mid] || {};
+  const list = Object.entries(m.regions || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const total = list.reduce((a, [, n]) => a + n, 0);
+  let homes = [];
+  if (!m.anywhere && total) {
+    let acc = 0;
+    for (const [r, n] of list) { homes.push(r); acc += n; if (acc >= HOME_SHARE * total) break; }
+    if (homes.length > HOME_MAX) homes = [];
+  }
+  const out = { homes, regions: list.map(([r]) => r), counts: Object.fromEntries(list), total, anywhere: !!m.anywhere };
+  homesCache.set(mid, out);
+  return out;
+}
+
+/**
+ * Is the material found in the region? 'only': this region is its one home;
+ * 'few': one of its two or three homes; 'also': found here and elsewhere too;
+ * null: not here.
+ */
+export function materialIn(mid, rid) {
+  const h = materialHomes(mid);
+  if (h.homes.includes(rid)) return h.homes.length === 1 ? 'only' : 'few';
+  return h.anywhere || h.counts[rid] ? 'also' : null;
+}
+
 export const MAT_CAT_ORDER = ['monster', 'ancient', 'dragon', 'mineral', 'insect', 'plant', 'fish', 'food'];
 
 export function sortMaterialEntries(entries, mode) {

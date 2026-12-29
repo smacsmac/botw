@@ -506,6 +506,60 @@ MAT_WHERE = {
     'Stealthfin Trout': ('fish', 'Glowing trout, easier to spot at night in rivers and ponds.', 'Truite lumineuse, plus facile à repérer la nuit dans les rivières et les étangs.'),
 }
 
+# ---------------------------------------------------------------- where materials are
+# Which game actors give each material (regexes on the actor name). build_data.py
+# counts them per region from tools/cache/material_spawns.json: the objects
+# placed on the map, and what each area spawns by itself (weighted by density
+# and by how much of the area lies in the region). 'scouts' adds the Guardian
+# Scouts of the shrines, counted in the shrine's region.
+_BOKO, _MOBLIN = r'Enemy_Bokoblin_(?!Bone)', r'Enemy_Moriblin_(?!Bone)'
+_LIZ_ALL, _LIZ = r'Enemy_Lizalfos_(?!Bone)', r'Enemy_Lizalfos_(?!Bone|Fire|Ice|Electric)'
+_CHU = r'Enemy_Chuchu_(Junior|Middle|Senior)$'
+_GUARD = [r'Enemy_Guardian_(?!Mini)', 'scouts']
+MAT_SOURCES = {
+    'Bokoblin Horn': [_BOKO], 'Bokoblin Fang': [_BOKO], 'Bokoblin Guts': [_BOKO],
+    'Moblin Horn': [_MOBLIN], 'Moblin Fang': [_MOBLIN], 'Moblin Guts': [_MOBLIN],
+    'Lizalfos Horn': [_LIZ_ALL], 'Lizalfos Talon': [_LIZ], 'Lizalfos Tail': [_LIZ],
+    'Red Lizalfos Tail': [r'Enemy_Lizalfos_Fire'], 'Icy Lizalfos Tail': [r'Enemy_Lizalfos_Ice'],
+    'Yellow Lizalfos Tail': [r'Enemy_Lizalfos_Electric'],
+    'Lynel Horn': [r'Enemy_Lynel'], 'Lynel Hoof': [r'Enemy_Lynel'], 'Lynel Guts': [r'Enemy_Lynel'],
+    'Hinox Toenail': [r'Enemy_Giant'], 'Hinox Tooth': [r'Enemy_Giant'], 'Hinox Guts': [r'Enemy_Giant'],
+    'Molduga Fin': [r'Enemy_Sandworm'], 'Molduga Guts': [r'Enemy_Sandworm'],
+    'Keese Wing': [r'Enemy_Keese(_AllDay|_Swarm\w*)?$'], 'Keese Eyeball': [r'Enemy_Keese'],
+    'Fire Keese Wing': [r'Enemy_Keese_Fire'], 'Ice Keese Wing': [r'Enemy_Keese_Ice'],
+    'Electric Keese Wing': [r'Enemy_Keese_Electric'],
+    'Chuchu Jelly': [_CHU], 'Red Chuchu Jelly': [r'Enemy_Chuchu_Fire'],
+    'White Chuchu Jelly': [r'Enemy_Chuchu_Ice'], 'Yellow Chuchu Jelly': [r'Enemy_Chuchu_Electric'],
+    'Octorok Tentacle': [r'Enemy_Octarock'], 'Octorok Eyeball': [r'Enemy_Octarock'], 'Octo Balloon': [r'Enemy_Octarock'],
+    'Ancient Screw': _GUARD, 'Ancient Spring': _GUARD, 'Ancient Gear': _GUARD, 'Ancient Shaft': _GUARD,
+    'Ancient Core': _GUARD, 'Giant Ancient Core': [r'Enemy_Guardian_(?!Mini)'],
+    'Flint': [r'Obj_Mineral_[AB]_'], 'Amber': [r'Obj_Mineral_[AB]_'], 'Opal': [r'Obj_Mineral_[AB]_'],
+    'Topaz': [r'Obj_Mineral_B_'], 'Ruby': [r'Obj_Mineral_B_'], 'Sapphire': [r'Obj_Mineral_B_'],
+    'Diamond': [r'Obj_Mineral_B_'], 'Luminous Stone': [r'Obj_Mineral_C_'],
+    'Hot-Footed Frog': [r'Animal_Insect_A$'], 'Hightail Lizard': [r'Animal_Insect_S$'],
+    'Fireproof Lizard': [r'Animal_Insect_X$'], 'Smotherwing Butterfly': [r'Animal_Insect_AB$'],
+    'Energetic Rhino Beetle': [r'Animal_Insect_AA$'], 'Sunset Firefly': [r'Animal_Insect_E$'],
+    'Warm Safflina': [r'Item_Plant_F$'], 'Silent Princess': [r'Item_Plant_J$'], 'Blue Nightshade': [r'Item_Plant_I$'],
+    'Swift Violet': [r'Item_Plant_O$'], 'Swift Carrot': [r'Item_Plant_M$'],
+    'Sunshroom': [r'Item_Mushroom_C$'], 'Zapshroom': [r'Item_Mushroom_H$'], 'Rushroom': [r'Item_Mushroom_D$'],
+    'Silent Shroom': [r'Item_Mushroom_J$'], 'Voltfruit': [r'Item_Fruit_C$'], 'Acorn': [r'Item_Fruit_K$'],
+    'Courser Bee Honey': [r'BeeHome$'],
+    'Hyrule Bass': [r'Animal_Fish_A$'], 'Hearty Bass': [r'Animal_Fish_B$'],
+    'Sneaky River Snail': [r'Animal_Fish_M$'], 'Stealthfin Trout': [r'Animal_Fish_X$'],
+}
+# The dragons fly by script, not placement: the regions they roam (Zelda Wiki,
+# zelda.fandom.com: Dinraal, Farosh's schedule, Naydra once freed).
+_DRAGON = {'Dinraal': ['eldin', 'woodland', 'akkala', 'hebra'],
+           'Naydra': ['lanayru', 'hateno'],
+           'Farosh': ['faron', 'gerudo', 'lake']}
+MAT_REGIONS_FIXED = {f"{part.format(d)}": {r: 1 for r in regs}
+                     for d, regs in _DRAGON.items()
+                     for part in ["{}'s Scale", "{}'s Claw", "Shard of {}'s Fang", "Shard of {}'s Horn"]}
+# Found anywhere whatever the region: shooting stars, any ore deposit, any
+# tree, and elemental jelly made from plain Chuchu Jelly (burn, freeze, shock).
+MAT_ANYWHERE = {'Star Fragment', 'Flint', 'Amber', 'Opal', 'Acorn',
+                'Red Chuchu Jelly', 'White Chuchu Jelly', 'Yellow Chuchu Jelly'}
+
 MAT_ICON_FIX = {
     'Energetic Rhino Beetle': 'Item_InsectGet_AA', 'Fireproof Lizard': 'Item_InsectGet_X',
     'Hightail Lizard': 'Item_InsectGet_S', 'Hot-Footed Frog': 'Item_InsectGet_A',

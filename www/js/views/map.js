@@ -6,6 +6,7 @@ import { DB, isFound, spotsOf, regionIdsOf, pieceVisibleByPrefs, EXTRA_KINDS, DO
 import { state, save } from '../state.js';
 import { loadLeaflet, createMap, ll, fmtCoord, MAX_BOUNDS, SHEET_SOUTH } from '../mapcore.js';
 import { slot } from '../components.js';
+import { regionNeeds } from './region.js';
 
 let map = null;
 let Lf = null;
@@ -145,6 +146,7 @@ function sheet() {
       <div class="sheet-head"><h2>${L(r.name)}</h2>${close}</div>
       <div class="sheet-body">
         <div class="muted small" style="padding:0 8px 6px">${st.total ? t('region_found', { n: st.found, t: st.total }) : t('region_empty')}</div>
+        ${(() => { const k = regionNeeds(r.id).key.length; return k ? html`<a class="sheet-warn" href="#/region/${r.id}">${icon('bag')}${t(k === 1 ? 'rm_sheet_1' : 'rm_sheet', { n: k })}</a>` : ''; })()}
         ${(() => { const xs = regionExtraCounts(r.id); return xs.length ? html`<div class="x-counts">${xs.map((x) => html`<span class="xc ${x.n === x.t ? 'done' : ''}" title="${t('x_' + x.k)}"><span class="xdot x-${x.k}">${icon(XICON[x.k])}</span>${x.n}/${x.t}</span>`)}</div>` : ''; })()}
         ${st.total ? html`<div class="sheet-strip">${st.pieces.map((p) => html`<a href="#/piece/${p.id}" aria-label="${L(p.name)}">${slot(p, 52)}</a>`)}</div>` : ''}
         <div style="padding:8px"><a class="btn block" href="#/region/${r.id}">${icon('layers')}${t('open_region')}</a></div>

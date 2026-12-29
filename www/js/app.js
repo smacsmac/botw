@@ -5,6 +5,7 @@ import { state, save, onChange, setFlag, profiles, activeProfile, profileSlot, a
   updateProfile, deleteProfile, THEMES, MAX_PROFILES } from './state.js';
 import { loadData, DB } from './data.js';
 import { initSync, syncAvailable } from './sync.js';
+import { quickPieceBox } from './components.js';
 import * as setsView from './views/sets.js';
 import * as setView from './views/set.js';
 import * as pieceView from './views/piece.js';
@@ -90,12 +91,53 @@ function render({ keepFocus, caret } = {}) {
     window.scrollTo(0, y || 0);
   }
   view.mount?.(viewEl, params);
+  if (!same) qp.id = null;
+  renderQuick();
   if (keepFocus) {
     const el = viewEl.querySelector(keepFocus);
     if (el && document.activeElement !== el) { el.focus(); if (caret != null) el.setSelectionRange(caret, caret); }
   }
   updateChrome(route);
 }
+
+// ---------------------------------------------------------------- quick piece box
+// In the list of sets, a piece opens a small box under it: found, upgrade
+// level, link to its page. It follows the piece when the page scrolls and is
+// redrawn with the view, so a tap inside shows its effect at once.
+const qp = { id: null };
+function setQuick(id) { qp.id = id; renderQuick(); }
+function renderQuick() {
+  const box = document.getElementById('quickPiece');
+  const p = qp.id && DB.pieces[qp.id];
+  const anchor = p && viewEl.querySelector(`[data-act="quickPiece"][data-id="${qp.id}"]`);
+  viewEl.querySelectorAll('.quick-slot.open').forEach((b) => b.classList.remove('open'));
+  if (!anchor) { qp.id = null; box.hidden = true; box.replaceChildren(); return; }
+  anchor.classList.add('open');
+  const fresh = box.hidden;
+  box.innerHTML = String(quickPieceBox(p));
+  box.hidden = false;
+  if (fresh) { box.classList.remove('anim'); void box.offsetWidth; box.classList.add('anim'); }
+  placeQuick();
+}
+function placeQuick() {
+  const box = document.getElementById('quickPiece');
+  const anchor = qp.id && viewEl.querySelector(`[data-act="quickPiece"][data-id="${qp.id}"]`);
+  if (!anchor || box.hidden) return;
+  const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  const top0 = (document.getElementById('topbar')?.getBoundingClientRect().bottom || 0) + 6;
+  const below = a.bottom + 8 + h <= innerHeight - 8 || a.top - 8 - h < top0;
+  box.style.left = Math.round(Math.min(Math.max(8, a.left + a.width / 2 - w / 2), innerWidth - w - 8)) + 'px';
+  box.style.top = Math.round(below ? a.bottom + 8 : a.top - 8 - h) + 'px';
+  box.classList.toggle('up', !below);
+}
+document.addEventListener('click', (e) => {
+  if (!qp.id || e.target.closest('#quickPiece, [data-act="quickPiece"]')) return;
+  setQuick(null);
+  e.preventDefault(); e.stopPropagation();   // a tap beside the box only closes it
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && qp.id) setQuick(null); });
+window.addEventListener('scroll', placeQuick, { passive: true });
+window.addEventListener('resize', placeQuick);
 
 function updateChrome(route) {
   document.querySelectorAll('#tabs .tab').forEach((a) => a.classList.toggle('active', a.dataset.tab === route.tab));
@@ -223,6 +265,17 @@ function measureHeader() {
 const ctx = { toast, haptic };
 const common = {
   back() { goBack(); },
+  setLevel(el) {
+    const id = el.dataset.id;
+    const lvl = Number(el.dataset.level);
+    if (lvl) state.level[id] = lvl; else delete state.level[id];
+    if (lvl > 0) setFlag('found', id, true); // owning an upgraded piece means you found it
+    haptic();
+    save();
+  },
+  quickPiece(el) { setQuick(qp.id === el.dataset.id ? null : el.dataset.id); },
+  haveInc(el) { const id = el.dataset.id; state.have[id] = (state.have[id] || 0) + 1; save(); },
+  haveDec(el) { const id = el.dataset.id; const v = Math.max(0, (state.have[id] || 0) - 1); if (v) state.have[id] = v; else delete state.have[id]; save(); },
   toggleFound(el) {
     const id = el.dataset.id;
     const on = !state.found[id];
@@ -316,6 +369,15 @@ function trackNav() {
 }
 
 window.addEventListener('hashchange', () => { trackNav(); render(); });
+// "I have N" fields (Materials, a material, a region): typed numbers
+document.addEventListener('change', (e) => {
+  const inp = e.target.closest?.('input[data-have]');
+  if (!inp) return;
+  const v = Math.max(0, Math.min(9999, parseInt(inp.value, 10) || 0));
+  if (v) state.have[inp.dataset.have] = v; else delete state.have[inp.dataset.have];
+  save();
+});
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-have]')) e.target.select(); });
 window.addEventListener('resize', measureHeader);
 
 window.__rerender = (opts) => render(opts);

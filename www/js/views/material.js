@@ -1,10 +1,20 @@
 // One material: where to find it and which armor upgrades use it.
 import { html, icon } from '../ui.js';
 import { t, L, lang } from '../i18n.js';
-import { DB, isTracked, materialTotals } from '../data.js';
+import { DB, isTracked, materialTotals, materialHomes } from '../data.js';
 import { state, save } from '../state.js';
 import { matImg, emptyState } from '../components.js';
 import { verdictBlock } from './materials.js';
+
+/** The regions it is found in, its homes first (where to get it before moving on). */
+function regionsLine(id) {
+  const h = materialHomes(id);
+  if (h.anywhere) return html`<div class="small muted" style="margin-top:10px">${icon('globe')} ${t('mat_anywhere')}</div>`;
+  if (!h.regions.length) return '';
+  const chip = (r) => html`<a class="${h.homes.includes(r) ? 'home' : ''}" href="#/region/${r}">${L(DB.regionById[r].name)}</a>`;
+  return html`<div class="small muted" style="margin-top:12px">${h.homes.length ? t('mat_regions_home') : t('mat_regions_wide')}</div>
+    <div class="mat-regions">${h.regions.map(chip)}</div>`;
+}
 
 export function render([id]) {
   const m = DB.materials[id];
@@ -51,7 +61,7 @@ export function render([id]) {
     </div>` : ''}
 
     <div class="section-title">${t('where_to_find')}</div>
-    <div class="card pad"><p style="margin:0">${L(m.where)}</p></div>
+    <div class="card pad"><p style="margin:0">${L(m.where)}</p>${regionsLine(id)}</div>
 
     <div class="section-title">${t('used_by')}</div>
     ${byPiece.size ? html`<div class="card">
@@ -66,17 +76,4 @@ export function render([id]) {
       <div class="list-row"><div class="txt dim small">${t('total_all_armor')}</div><div class="qty">×${totalAll}</div></div>
     </div>` : html`<div class="card pad muted">${t('not_used')}</div>`}
   `;
-}
-
-export function mount(root) {
-  const inp = root.querySelector('input[data-have]');
-  if (inp && !inp._bound) {
-    inp._bound = true;
-    inp.addEventListener('change', () => {
-      const v = Math.max(0, Math.min(9999, parseInt(inp.value, 10) || 0));
-      if (v) state.have[inp.dataset.have] = v; else delete state.have[inp.dataset.have];
-      save();
-    });
-    inp.addEventListener('focus', () => inp.select());
-  }
 }

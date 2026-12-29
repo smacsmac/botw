@@ -7,6 +7,7 @@ Inputs (tools/cache, fetched once and committed so builds are reproducible):
   zw_nomenclature_totk_loc_fr.json        idem, TotK locations (same world map)
   objmap_names.json, objmap_towers.json   game actor names + tower positions (objmap.zeldamods.org)
   objmap_extras.json                      shrines, stables, shops, Korok seeds... (extract_objmap_extras.py)
+  material_spawns.json                    where the game puts each material's sources (fetch_material_spawns.py)
 Region polygons are derived from the Zelda Dungeon map's Korok seed markers (regions.py).
 
 Run: python3 tools/build_data.py
@@ -195,6 +196,69 @@ def build_extras(regions, locate):
             'shop': shops, 'lab': labs, 'korok': koroks}
 
 
+# ---------------------------------------------------------------- where materials are
+# An area's own spawns weigh density x km² of the area in the region: about the
+# scale of a count of placed objects, so the two simply add up.
+MIN_SHARE = 0.01     # below 1 % of its sources, a region does not count as having it
+
+
+def material_regions(materials, locate):
+    """m['regions'] = {regionId: per-mille of the material's sources in it};
+    m['anywhere'] = True for what is found anywhere (data_src.MAT_ANYWHERE)."""
+    from collections import Counter
+    sp = load('material_spawns.json')
+    shrine_region = {e['id']: locate(e['pos']) for e in load('objmap_extras.json')['shrines']}
+    placed, eco, cache = sp['placements'], {}, {}
+    for a in sp['areas'].values():
+        for actor, num in a['spawns'].items():
+            for rid, share in a['regions'].items():
+                eco.setdefault(actor, Counter())[rid] += num * a['km2'] * share
+
+    def where_placed(actor):
+        if actor not in cache:
+            cache[actor] = Counter(locate([x, 0, z]) for x, z in placed.get(actor, []))
+        return cache[actor]
+
+    def norm(c):
+        t = sum(c.values())
+        return {k: v / t for k, v in c.items()} if t else {}
+
+    names = {m['name']['en']: mid for mid, m in materials.items()}
+    for en, mid in names.items():
+        m = materials[mid]
+        if en in D.MAT_ANYWHERE:
+            m['anywhere'] = True
+        if en in D.MAT_REGIONS_FIXED:
+            share = norm(Counter(D.MAT_REGIONS_FIXED[en]))
+        else:
+            pats = D.MAT_SOURCES.get(en)
+            if not pats:
+                if en not in D.MAT_ANYWHERE:
+                    warn('no source actors for material', en)
+                continue
+            fixed, spawned = Counter(), Counter()
+            for pat in pats:
+                if pat == 'scouts':   # Guardian Scouts in the shrines (not the tutorial ones)
+                    for shrine, cnt in sp['shrines'].items():
+                        n = sum(v for k, v in cnt.items() if re.match(r'Enemy_Guardian_Mini_(Junior|Middle|Senior)', k))
+                        if n and shrine in shrine_region:
+                            fixed[shrine_region[shrine]] += n
+                    continue
+                rx = re.compile(pat)
+                for actor in placed:
+                    if rx.match(actor):
+                        fixed.update(where_placed(actor))
+                for actor, c in eco.items():
+                    if rx.match(actor):
+                        spawned.update(c)
+            share = norm(fixed + spawned)
+            if not share:
+                warn('no spawn found for material', en); continue
+        share = {k: v for k, v in share.items() if v >= MIN_SHARE}
+        t = sum(share.values())
+        m['regions'] = {k: round(v / t * 1000) for k, v in sorted(share.items(), key=lambda kv: -kv[1])}
+
+
 # ---------------------------------------------------------------- main build
 def main():
     armor = {a['armor']: a for a in load('zw_armor.json')}
@@ -329,6 +393,7 @@ def main():
         return (m['icon'] or 'zzz', m['name']['en'])
     for i, (mid, m) in enumerate(sorted(materials.items(), key=mat_sort_key)):
         m['order'] = i
+    material_regions(materials, locate)
 
     effects = {k: {'name': {'en': en, 'fr': fr}, 'icon': ic, **({'cls': cls} if cls else {})}
                for k, (en, fr, ic, cls) in D.EFFECTS.items()}
@@ -341,7 +406,7 @@ def main():
         {'name': 'Zelda Wiki', 'url': 'https://zeldawiki.wiki', 'what': {'en': 'Defense values, upgrade recipes, shop prices and official French names (CC BY-SA).', 'fr': 'Défense, recettes d\u2019amélioration, prix et noms français officiels (CC BY-SA).'}},
         {'name': 'Zelda Wiki (Fandom)', 'url': 'https://zelda.fandom.com', 'what': {'en': 'Cross-checking of locations, set bonuses and upgrades (CC BY-SA).', 'fr': 'Vérification des lieux, bonus de tenue et améliorations (CC BY-SA).'}},
         {'name': 'Zelda Dungeon', 'url': 'https://www.zeldadungeon.net', 'what': {'en': 'Map tiles and treasure markers of the interactive map.', 'fr': 'Tuiles et marqueurs de trésors de la carte interactive.'}},
-        {'name': 'Zelda Mods \u2014 Object Map', 'url': 'https://objmap.zeldamods.org', 'what': {'en': 'Shrine, tower, stable, shop, lab and Korok seed coordinates from the game data.', 'fr': 'Coordonnées des sanctuaires, tours, relais, boutiques, laboratoires et noix korogu issues des données du jeu.'}},
+        {'name': 'Zelda Mods \u2014 Object Map', 'url': 'https://objmap.zeldamods.org', 'what': {'en': 'Shrine, tower, stable, shop, lab and Korok seed coordinates, and where each material grows or is dropped (placements and area spawn tables), from the game data.', 'fr': 'Coordonnées des sanctuaires, tours, relais, boutiques, laboratoires et noix korogu, et où pousse ou tombe chaque matériau (objets placés et apparitions par zone), issues des données du jeu.'}},
         {'name': 'marcrobledo \u2014 savegame editors', 'url': 'https://github.com/marcrobledo/savegame-editors', 'what': {'en': 'Inventory icon sheets (originally from The Spriters Resource).', 'fr': 'Planches d\u2019icônes d\u2019inventaire (issues de The Spriters Resource).'}},
         {'name': 'Leaflet', 'url': 'https://leafletjs.com', 'what': {'en': 'Interactive map library (BSD-2).', 'fr': 'Bibliothèque de carte interactive (BSD-2).'}},
         {'name': 'Cinzel & Nunito Sans', 'url': 'https://fonts.google.com', 'what': {'en': 'Fonts (SIL Open Font License).', 'fr': 'Polices (SIL Open Font License).'}},
