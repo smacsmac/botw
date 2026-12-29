@@ -67,6 +67,21 @@ node botw-sync.mjs        # http://localhost:8798, et https sur 8799 avec le cer
 - Sur le téléphone, installez l'app depuis `https://192.168.50.184:8799` (c'est une autre adresse que GitHub Pages : exportez votre sauvegarde de l'ancienne app et importez-la dans la nouvelle). La copie de GitHub Pages, elle, ne cherche jamais de PC.
 - Le hub la connaît sous le nom **Armurerie** : voir `fiches/botw.md` dans le dépôt du hub (dossier `C:\Hub\botw`, ports 8798 / 8799).
 
+### Sur une tablette Fire (Amazon)
+
+Une tablette Fire n'a ni Chrome ni Google Play, et son navigateur, Silk, ne sait pas installer l'app avec sa propre icône. On l'ouvre donc comme une page, depuis le PC, pour qu'elle partage la synchro avec le téléphone et le hub :
+
+1. Le PC allumé, avec l'Armurerie lancée (par le hub ou `botw-sync.mjs`), la tablette sur le wifi de la maison.
+2. Dans **Silk**, ouvrir **`http://192.168.50.184:8798`** (en `http`, port 8798 : aucun certificat à installer).
+3. L'ajouter aux favoris : elle apparaît sur la page d'accueil de Silk.
+4. Dans l'app, le bouton rond en haut à droite → **Ajouter un utilisateur** : chacun choisit le sien sur chaque appareil, et la progression de tous passe par le PC.
+
+En `http`, la page vient du PC à chaque ouverture : elle ne marche qu'à la maison et n'a pas de mode hors ligne. Ce que le téléphone coche arrive sur la tablette en quelques secondes, et inversement (vérifié avec deux navigateurs sur l'adresse réseau du serveur, pas sur une vraie tablette Fire).
+
+Sur un profil enfant (Amazon Kids), c'est le navigateur Kids : il faut ajouter l'adresse aux sites autorisés de l'enfant, dans le Tableau de bord parents.
+
+Pour l'avoir aussi hors de la maison, il faudrait l'adresse `https://192.168.50.184:8799`, donc installer sur la tablette l'autorité de noter (`http://192.168.50.184:8787/ca.crt`, voir `SYNCHRO.md` dans le dépôt de noter). Elle demande un code de verrouillage, et rien ne garantit que Silk fasse confiance à une autorité installée ainsi.
+
 ## À propos des coordonnées
 
 - Même système que [objmap.zeldamods.org](https://objmap.zeldamods.org) et les mods de position ou de téléportation : **X** (ouest → est, −6000 à 6000), **Y** (altitude), **Z** (nord → sud, −5000 à 5000).
