@@ -762,3 +762,14 @@ button.xc.done { color: var(--green); }
 .pm-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pm-add { margin-top: 8px; }
 .pm-note { margin: 10px 4px 0; }
+
+/* "Mon magasin" (views/shop.js): jazz in a frame, under the header */
+.shop-wrap { position: relative; height: calc(100vh - var(--header-h) - var(--safe-top)); height: calc(100dvh - var(--header-h) - var(--safe-top)); }
+.shop-frame { display: block; width: 100%; height: 100%; border: 0; }
+.shop-down { max-width: 520px; margin: 24px auto; }
+#view.full .shop-down { margin: 24px 12px; }
+@media (min-width: 560px) { #view.full .shop-down { margin: 24px auto; } }
+.shop-down-title { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--gold); }
+.shop-down-title svg { width: 22px; height: 22px; }
+.setting .shop-input { margin-top: 8px; font-weight: 600; }
+.setting.btn-row { gap: 8px; }

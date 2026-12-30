@@ -5,6 +5,7 @@ import { DB, setVisibleByPrefs } from '../data.js';
 import { state, save, exportState, importState, resetState, activeProfile } from '../state.js';
 import { setArt } from '../components.js';
 import { syncAvailable, syncNow, statusText, SY, newerOnPC, localBuild } from '../sync.js';
+import { SHOP_NAME, shopUrl, autoShopUrl, cleanShopUrl } from './shop.js';
 
 let installEvent = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; window.__rerender?.(); });
@@ -47,6 +48,21 @@ export function render() {
     <div class="card">
       ${sw('showDLC', t('show_dlc'), t('show_dlc_hint'))}
       ${sw('showAmiibo', t('show_amiibo'), t('show_amiibo_hint'))}
+    </div>
+
+    <div class="section-title">${SHOP_NAME}</div>
+    <div class="card">
+      ${sw('shop', t('shop_btn_setting', { name: profileName(activeProfile()) }), t('shop_btn_hint', { shop: SHOP_NAME }))}
+      <div class="setting">
+        <div class="txt">
+          <div class="t1">${t('shop_url')}</div><div class="t2">${t('shop_url_hint', { shop: SHOP_NAME })}</div>
+          <input class="pm-input shop-input" type="url" inputmode="url" data-shopurl value="${state.prefs.shopUrl || ''}" placeholder="${autoShopUrl()}" spellcheck="false" autocomplete="off" autocapitalize="off">
+        </div>
+      </div>
+      <div class="setting btn-row">
+        <a class="btn" href="#/magasin">${icon('shop')}${t('shop_open', { shop: SHOP_NAME })}</a>
+        <a class="btn ghost" href="${shopUrl()}" rel="noopener">${t('shop_direct')}</a>
+      </div>
     </div>
 
     <div class="section-title">${t('hidden_sets')}</div>
@@ -111,6 +127,17 @@ export function mount(root) {
     inp._bound = true;
     inp.addEventListener('change', () => { state.prefs[inp.dataset.pref] = inp.checked; save(); });
   });
+  const url = root.querySelector('input[data-shopurl]');
+  if (url && !url._bound) {
+    url._bound = true;
+    url.addEventListener('change', () => {
+      const v = cleanShopUrl(url.value);
+      if (url.value.trim() && !v) { window.__toast?.(t('shop_url_bad')); return; }
+      state.prefs.shopUrl = v;
+      save();
+    });
+    url.addEventListener('keydown', (e) => { if (e.key === 'Enter') url.blur(); });
+  }
   const file = root.querySelector('input[data-import]');
   if (file && !file._bound) {
     file._bound = true;

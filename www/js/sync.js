@@ -27,6 +27,10 @@ const SETTINGS = {
   lang: { get: (s) => s.lang, set: (s, v) => { s.lang = v; }, def: undefined },
   showDLC: { get: (s) => s.prefs.showDLC, set: (s, v) => { s.prefs.showDLC = v; }, def: true },
   showAmiibo: { get: (s) => s.prefs.showAmiibo, set: (s, v) => { s.prefs.showAmiibo = v; }, def: true },
+  // The "Mon magasin" button belongs to a user, not to a device: turned on
+  // for one user, it shows wherever that user is chosen.
+  shop: { get: (s) => s.prefs.shop || undefined, set: (s, v) => { s.prefs.shop = !!v; }, def: false },
+  shopUrl: { get: (s) => s.prefs.shopUrl || undefined, set: (s, v) => { s.prefs.shopUrl = String(v || ''); }, def: '' },
 };
 const GONE_DAYS = 90;
 const FORMAT = 2;                                          // 1: one profile, keys without a profile

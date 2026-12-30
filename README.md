@@ -22,6 +22,7 @@ Application compagnon non officielle pour **The Legend of Zelda: Breath of the W
   - **Vendre ou garder ?** Tapez le nom d'un objet que vous pensez vendre : l'app dit s'il faut le garder (et combien) pour ce que vous suivez, s'il ne sert qu'à des pièces que vous avez déjà ou pas encore, ou si aucune armure n'en a besoin — alors vendez-le sans souci. Une faute de frappe propose les noms proches.
 - **Utilisateurs** : le bouton rond à gauche des paramètres. Jusqu'à **quatre** personnes, chacune avec son nom, **sa couleur** (toute l'app la prend) et sa propre progression : pièces trouvées, niveaux, suivis, matériaux, sets cachés, lieux cochés, réglages. Touchez un nom pour changer d'utilisateur ; le crayon pour le renommer, changer sa couleur ou le supprimer. Chaque appareil retient qui l'utilise.
 - **Paramètres** : langue FR / EN, affichage des armures DLC et amiibo, sets cachés, sauvegarde (export / import) et téléchargement de toute la carte pour l'utiliser hors ligne.
+- **Mon magasin** : un bouton en haut, à gauche du bouton d'utilisateur, ouvre [jazz](https://github.com/smacsmac/jazz) (le jeu « Mon magasin ») **dans** l'Armurerie. Il ne se montre que pour l'utilisateur qui l'a activé : **Paramètres → Mon magasin → Bouton en haut pour …**, réglé une fois et suivi sur tous les appareils synchronisés avec le PC. L'adresse est trouvée toute seule : servie par le PC, la même machine sur le port 8802 (8803 en https) ; sur GitHub Pages, la copie GitHub de jazz. Le champ **Adresse** permet d'en mettre une autre (`192.168.50.184:8802` suffit). Si rien ne répond, la page le dit, avec « Réessayer » et « Ouvrir directement ».
 
 La progression est enregistrée dans le navigateur du téléphone. Elle n'est envoyée nulle part, sauf au PC de la maison si l'app est servie par lui (voir « Sur le PC et dans le hub »).
 
@@ -61,7 +62,7 @@ Quand vous publiez une nouvelle version, l'app installée se met à jour toute s
 node botw-sync.mjs        # http://localhost:8798, et https sur 8799 avec le certificat de noter
 ```
 
-- Il ne sert que le dossier `www/`, et garde un fichier `botw-donnees.json` (avec 30 copies datées dans `botw-copies/`) que le téléphone et le PC **fusionnent** : les utilisateurs (nom, couleur) et, pour chacun, pièces trouvées, niveaux, pièces suivies, sets cachés, matériaux, lieux cochés, langue. Le plus récent gagne, élément par élément. Un utilisateur ajouté, renommé ou supprimé sur un appareil l'est partout ; qui est actif reste propre à chaque appareil.
+- Il ne sert que le dossier `www/`, et garde un fichier `botw-donnees.json` (avec 30 copies datées dans `botw-copies/`) que le téléphone et le PC **fusionnent** : les utilisateurs (nom, couleur) et, pour chacun, pièces trouvées, niveaux, pièces suivies, sets cachés, matériaux, lieux cochés, langue, bouton Mon magasin. Le plus récent gagne, élément par élément. Un utilisateur ajouté, renommé ou supprimé sur un appareil l'est partout ; qui est actif reste propre à chaque appareil.
 - Un fichier de l'ancien format (un seul utilisateur) est repris tel quel comme celui du premier utilisateur.
 - La synchro se fait en quittant l'app, en y revenant, après chaque changement, toutes les 45 secondes, et quand le hub montre ou range l'app. **Paramètres → Synchro avec le PC** montre l'état et un bouton « Synchroniser ».
 - Sur le téléphone, installez l'app depuis `https://192.168.50.184:8799` (c'est une autre adresse que GitHub Pages : exportez votre sauvegarde de l'ancienne app et importez-la dans la nouvelle). La copie de GitHub Pages, elle, ne cherche jamais de PC.
@@ -79,6 +80,8 @@ Une tablette Fire n'a ni Chrome ni Google Play, et son navigateur, Silk, ne sait
 En `http`, la page vient du PC à chaque ouverture : elle ne marche qu'à la maison et n'a pas de mode hors ligne. Ce que le téléphone coche arrive sur la tablette en quelques secondes, et inversement (vérifié avec deux navigateurs sur l'adresse réseau du serveur, pas sur une vraie tablette Fire).
 
 Sur un profil enfant (Amazon Kids), c'est le navigateur Kids : il faut ajouter l'adresse aux sites autorisés de l'enfant, dans le Tableau de bord parents.
+
+**Mon magasin sur la même tablette.** Le navigateur Kids ouvre l'Armurerie (port 8798) mais pas jazz, sur la même adresse avec un autre port. Le bouton **Mon magasin** (voir plus haut) l'ouvre dans un cadre de l'Armurerie : l'adresse de la page reste celle qui est autorisée. Dans l'app, choisir l'utilisateur de l'enfant, puis **Paramètres → Mon magasin → Bouton en haut pour …**. Sur le PC, jazz doit tourner (`node jazz-sync.mjs`, port 8802). Vérifié dans Chromium, en `http` sur l'adresse réseau du serveur ; pas sur une vraie tablette Fire, où rien ne garantit que le navigateur Kids laisse passer le cadre.
 
 Pour l'avoir aussi hors de la maison, il faudrait l'adresse `https://192.168.50.184:8799`, donc installer sur la tablette l'autorité de noter (`http://192.168.50.184:8787/ca.crt`, voir `SYNCHRO.md` dans le dépôt de noter). Elle demande un code de verrouillage, et rien ne garantit que Silk fasse confiance à une autorité installée ainsi.
 

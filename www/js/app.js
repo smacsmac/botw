@@ -14,6 +14,7 @@ import * as regionView from './views/region.js';
 import * as materialsView from './views/materials.js';
 import * as materialView from './views/material.js';
 import * as settingsView from './views/settings.js';
+import * as shopView from './views/shop.js';
 
 const ROUTES = [
   { re: /^\/sets$/, view: setsView, tab: 'sets' },
@@ -25,6 +26,7 @@ const ROUTES = [
   { re: /^\/materials$/, view: materialsView, tab: 'materials' },
   { re: /^\/material\/([\w-]+)$/, view: materialView, tab: 'materials', parent: '#/materials' },
   { re: /^\/settings$/, view: settingsView, tab: null, parent: '#/sets' },
+  { re: /^\/magasin$/, view: shopView, tab: null, parent: '#/sets' },
 ];
 
 const viewEl = document.getElementById('view');
@@ -144,6 +146,9 @@ function updateChrome(route) {
   const back = document.getElementById('backBtn');
   back.hidden = !route.parent;
   document.getElementById('settingsBtn').classList.toggle('active', route.view === settingsView);
+  const shop = document.getElementById('shopBtn');
+  shop.hidden = !state.prefs.shop;                 // turned on per user, in Settings
+  shop.classList.toggle('active', route.view === shopView);
   const n = materialsView.remainingCount();
   const badge = document.getElementById('matBadge');
   badge.hidden = !n;
@@ -157,6 +162,9 @@ function translateChrome() {
   document.title = t('app_name');
   document.getElementById('backBtn').setAttribute('aria-label', t('back'));
   document.getElementById('settingsBtn').setAttribute('aria-label', t('settings'));
+  const shop = document.getElementById('shopBtn');
+  shop.setAttribute('aria-label', shopView.SHOP_NAME);
+  shop.title = shopView.SHOP_NAME;
   applyTheme();
   renderProfileChrome();
 }
@@ -254,6 +262,7 @@ function injectIcons() {
   document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = String(icon(el.dataset.ico)); });
   document.getElementById('backBtn').innerHTML = String(icon('back'));
   document.getElementById('settingsBtn').innerHTML = String(icon('gear'));
+  document.getElementById('shopBtn').innerHTML = String(icon('shop'));
 }
 
 function measureHeader() {

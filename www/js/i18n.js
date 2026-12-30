@@ -275,6 +275,18 @@ const S = {
   profile_hello: ['Hello, {name}!', 'Bonjour, {name} !'],
   profile_hint: ['Each user has their own progress: pieces found, upgrades, tracking, materials, hidden sets and ticked places.', 'Chacun a sa propre progression : pièces trouvées, améliorations, suivis, matériaux, sets cachés et lieux cochés.'],
   profile_hint_sync: ['The sync with the PC keeps every user.', 'La synchro avec le PC les garde tous.'],
+
+  // "Mon magasin" (views/shop.js)
+  shop_btn_setting: ['Button in the top bar for {name}', 'Bouton en haut pour {name}'],
+  shop_btn_hint: ['Left of the user button, it opens {shop} inside the app, only when this user is chosen.', 'À gauche du bouton d’utilisateur, il ouvre {shop} dans l’appli, seulement quand cet utilisateur est choisi.'],
+  shop_url: ['Address', 'Adresse'],
+  shop_url_hint: ['Leave empty for {shop} beside this copy of the app (port 8802 on the PC).', 'Vide : {shop} à côté de cette copie de l’appli (port 8802 sur le PC).'],
+  shop_url_bad: ['That is not a web address.', 'Ce n’est pas une adresse web.'],
+  shop_open: ['Open {shop}', 'Ouvrir {shop}'],
+  shop_direct: ['Open directly', 'Ouvrir directement'],
+  shop_down: ['{name} does not answer', '{name} ne répond pas'],
+  shop_down_hint: ['Nothing answers at {url}. On the PC, the shop street must be open (jazz-sync.mjs).', 'Rien ne répond à {url}. Sur le PC, la rue de Mon magasin doit être ouverte (jazz-sync.mjs).'],
+  shop_retry: ['Try again', 'Réessayer'],
 };
 
 export function lang() { return state.lang || 'en'; }
