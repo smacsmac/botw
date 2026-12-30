@@ -31,6 +31,7 @@ const SETTINGS = {
   // for one user, it shows wherever that user is chosen.
   shop: { get: (s) => s.prefs.shop || undefined, set: (s, v) => { s.prefs.shop = !!v; }, def: false },
   shopUrl: { get: (s) => s.prefs.shopUrl || undefined, set: (s, v) => { s.prefs.shopUrl = String(v || ''); }, def: '' },
+  fsBtn: { get: (s) => s.prefs.fsBtn || undefined, set: (s, v) => { s.prefs.fsBtn = !!v; }, def: false },
 };
 const GONE_DAYS = 90;
 const FORMAT = 2;                                          // 1: one profile, keys without a profile

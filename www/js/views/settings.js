@@ -1,5 +1,5 @@
 // Settings: language, visibility, hidden sets, backup, install, credits.
-import { html, icon } from '../ui.js';
+import { html, icon, fsPossible } from '../ui.js';
 import { t, L, profileName } from '../i18n.js';
 import { DB, setVisibleByPrefs } from '../data.js';
 import { state, save, exportState, importState, resetState, activeProfile } from '../state.js';
@@ -48,6 +48,7 @@ export function render() {
     <div class="card">
       ${sw('showDLC', t('show_dlc'), t('show_dlc_hint'))}
       ${sw('showAmiibo', t('show_amiibo'), t('show_amiibo_hint'))}
+      ${sw('fsBtn', t('fs_setting', { name: profileName(activeProfile()) }), fsPossible() ? t('fs_hint') : `${t('fs_hint')} ${t('fs_unavailable')}`)}
     </div>
 
     <div class="section-title">${SHOP_NAME}</div>

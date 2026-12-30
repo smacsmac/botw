@@ -1,5 +1,5 @@
 // Hyrule Armory — app shell: routing, rendering, global actions.
-import { html, icon, toast, haptic } from './ui.js';
+import { html, icon, toast, haptic, fsActive, fsPossible, toggleFullscreen } from './ui.js';
 import { t, L, detectLang, profileName } from './i18n.js';
 import { state, save, onChange, setFlag, profiles, activeProfile, profileSlot, applyTheme, switchProfile, addProfile,
   updateProfile, deleteProfile, THEMES, MAX_PROFILES } from './state.js';
@@ -149,6 +149,7 @@ function updateChrome(route) {
   const shop = document.getElementById('shopBtn');
   shop.hidden = !state.prefs.shop;                 // turned on per user, in Settings
   shop.classList.toggle('active', route.view === shopView);
+  paintFs();
   const n = materialsView.remainingCount();
   const badge = document.getElementById('matBadge');
   badge.hidden = !n;
@@ -165,6 +166,7 @@ function translateChrome() {
   const shop = document.getElementById('shopBtn');
   shop.setAttribute('aria-label', shopView.SHOP_NAME);
   shop.title = shopView.SHOP_NAME;
+  paintFs();
   applyTheme();
   renderProfileChrome();
 }
@@ -265,6 +267,19 @@ function injectIcons() {
   document.getElementById('shopBtn').innerHTML = String(icon('shop'));
 }
 
+// The full-screen button: turned on per user in Settings, like the shop's.
+function paintFs() {
+  const b = document.getElementById('fsBtn');
+  b.hidden = !(state.prefs.fsBtn && fsPossible());
+  const on = fsActive();
+  if (b.dataset.on !== String(on) || !b.firstChild) { b.dataset.on = String(on); b.innerHTML = String(icon(on ? 'shrink' : 'expand')); }
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', t(on ? 'fs_exit' : 'fs_enter'));
+  b.title = t(on ? 'fs_exit' : 'fs_enter');
+}
+document.addEventListener('fullscreenchange', paintFs);
+document.addEventListener('webkitfullscreenchange', paintFs);
+
 function measureHeader() {
   const h = document.getElementById('topbar').offsetHeight;
   document.documentElement.style.setProperty('--header-h', h + 'px');
@@ -274,6 +289,7 @@ function measureHeader() {
 const ctx = { toast, haptic };
 const common = {
   back() { goBack(); },
+  fullscreen() { toggleFullscreen(); },
   setLevel(el) {
     const id = el.dataset.id;
     const lvl = Number(el.dataset.level);

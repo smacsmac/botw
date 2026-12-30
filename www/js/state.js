@@ -39,6 +39,7 @@ function defaults() {
       setView: 'grid',     // 'grid' | 'list' (one set per line)
       shop: false,         // this user sees the "Mon magasin" button in the top bar
       shopUrl: '',         // its address; empty: the one beside this copy (shop.js)
+      fsBtn: false,        // this user sees the full-screen button in the top bar
       setCats: { base: true, dlc: true, amiibo: true },
       matSort: 'cat',
       matHideDone: false,

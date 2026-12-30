@@ -57,6 +57,8 @@ const P = {
   upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  shrink: '<path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/>',
   tower: '<path d="M9 21l1.2-12h3.6L15 21"/><path d="M8 9h8l-1-3H9z"/><path d="M12 6V3M10.7 13.5h2.6M10.4 17h3.2"/>',
   stable: '<path d="M6.5 20.5V11a5.5 5.5 0 0 1 11 0v9.5"/><path d="M4.5 20.5h4M15.5 20.5h4M6.5 14h2M15.5 14h2M6.5 17.5h2M15.5 17.5h2"/>',
   house: '<path d="M2.5 12.5L8 8l5.5 4.5M4 11.5v8.5h8v-8.5"/><path d="M12 9.5L16.5 6l5 4M19.5 8.5V20H12M7 20v-3.5h2V20"/>',
@@ -88,6 +90,22 @@ const P = {
 export function icon(name, cls = '') {
   const body = P[name] || P.info;
   return raw(`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`);
+}
+
+// ---------------------------------------------------------------- full screen
+// Hides the browser's bars, where it allows it (like jazz's "Plein écran").
+// Useless in the installed app, which has none.
+const fsRoot = document.documentElement;
+export const fsActive = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+// In full screen the page reports display-mode: fullscreen, so only the
+// installed app's "standalone" counts, and full screen can always be left.
+export const fsPossible = () => fsActive() || (!!(document.fullscreenEnabled || document.webkitFullscreenEnabled)
+  && !matchMedia('(display-mode: standalone)').matches);
+export function toggleFullscreen() {
+  const p = fsActive()
+    ? (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen())
+    : (fsRoot.requestFullscreen ? fsRoot.requestFullscreen({ navigationUI: 'hide' }) : fsRoot.webkitRequestFullscreen());
+  return Promise.resolve(p).catch(() => {});
 }
 
 // ---------------------------------------------------------------- misc

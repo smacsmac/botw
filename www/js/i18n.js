@@ -287,6 +287,11 @@ const S = {
   shop_down: ['{name} does not answer', '{name} ne répond pas'],
   shop_down_hint: ['Nothing answers at {url}. On the PC, the shop street must be open (jazz-sync.mjs).', 'Rien ne répond à {url}. Sur le PC, la rue de Mon magasin doit être ouverte (jazz-sync.mjs).'],
   shop_retry: ['Try again', 'Réessayer'],
+  fs_enter: ['Full screen', 'Plein écran'],
+  fs_exit: ['Exit full screen', 'Petit écran'],
+  fs_setting: ['Full-screen button for {name}', 'Bouton plein écran pour {name}'],
+  fs_hint: ['At the top, left of the user button: hides the browser’s bars. Only when this user is chosen.', 'En haut, à gauche du bouton d’utilisateur : cache les barres du navigateur. Seulement quand cet utilisateur est choisi.'],
+  fs_unavailable: ['Not here: the installed app already has no browser bar.', 'Pas ici : l’appli installée n’a déjà pas de barre de navigateur.'],
 };
 
 export function lang() { return state.lang || 'en'; }
